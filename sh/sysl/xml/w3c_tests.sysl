@@ -147,7 +147,7 @@ private canon_element(b: *StrBuilder, e: &Element)
     for i in 0..<e.attrs.len()
         attrs.push((e.attrs[i].name.qname, e.attrs[i].value))
 
-    sort_by(attrs.view(), (x, y) -> x.0 < y.0)
+    sort_by(attrs.view_mut(), (x, y) -> x.0 < y.0)
 
     b.push("<")
     b.push(e.name.qname)
