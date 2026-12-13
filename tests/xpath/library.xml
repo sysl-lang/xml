@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!DOCTYPE library [
+<!ATTLIST book code ID #IMPLIED>
+<!ATTLIST shelf label ID #IMPLIED>
+]>
+<!-- the catalogue -->
+<library xml:lang="en">
+  <shelf label="s1" floor="1">
+    <book code="b1" year="1999" price="12.50"><title>Alpha</title><author>Ann</author><author>Bob</author></book>
+    <book code="b2" year="2004" price="7"><title>Beta</title><author>Cy</author><?note first edition?></book>
+    <!-- gap -->
+    <book code="b3" year="1987" price="30.25" xml:lang="fr"><title>Gamma</title><author>Dee</author></book>
+  </shelf>
+  <shelf label="s2" floor="2">
+    <book code="b4" year="2010" price="-3"><title>Delta</title></book>
+    <magazine issue="12"><title>Epsilon</title><note>b1 b3</note></magazine>
+    <book code="b5" year="2001" price="0"><title>Zeta</title><author>Ann</author><author>Eve</author><author>Fay</author></book>
+  </shelf>
+  <shelf label="s3" floor="2"/>
+  <counts><n>1</n><n>2.5</n><n> 4 </n><n>-0</n></counts>
+</library>
+<?trailer done?>

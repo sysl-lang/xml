@@ -1,8 +1,8 @@
 # xml
 
 XML 1.0 and Namespaces in XML 1.0 for [sysl](https://github.com/sysl-lang/sysl): read into an indexed
-tree or as a stream of events, and written back out with the escaping done. Well-formedness only; no
-validation.
+tree or as a stream of events, and written back out with the escaping done; and XPath 1.0, complete,
+over the tree. Well-formedness only; no validation.
 
 It is pure sysl. The cursor, the byte tables and the numeric-reference digits the pull reader uses
 come from [sysl-lang/parsing](https://github.com/sysl-lang/parsing); everything XML-shaped is here.
@@ -41,15 +41,26 @@ w.close()
 val text = w.finish()?                                   // the same bytes for the same calls
 ```
 
+```sysl
+import sh.sysl.xml.xpath.*
+
+val q = compile("//r:sheet[@state != 'hidden']/@name", ns)?   // ns: prefix -> URI, a Map[string, string]
+
+for n in q.select(t, 0)?                                 // the attribute nodes, in document order
+    println(string_value(t, n))
+
+val total = compile("sum(//c/v)")?.eval_number(t, 0)?    // a real, NaN and all
+```
+
 ## Using it
 
 ```hocon
 dependencies {
-  xml { git = "github.com/sysl-lang/xml", version = "0.2.0" }
+  xml { git = "github.com/sysl-lang/xml", version = "0.3.0" }
 }
 ```
 
-The module is **`sh.sysl.xml`**.
+The modules are **`sh.sysl.xml`** and **`sh.sysl.xml.xpath`**.
 
 ## The surface
 
@@ -78,6 +89,7 @@ struct Tree
     standalone: Option[bool]
     doctype: Option[Doctype]            // name, public_id, system_id, subset as written
     skipped: Buf[string]                // entity references recognised and not expanded (external ones)
+    ids: Buf[IdDecl]                    // attributes the internal subset declares of type ID: element, attr
     len, kind(i), name(i), parent(i), children(i)
     document_element(self) -> Option[usize]                       // the root element, if a document
     is_document(self) -> bool
@@ -135,6 +147,23 @@ struct XmlWriter
     close(*self)                                              // `/>` if nothing went inside
     element(*self, name: string, text: string)                // open, text, close
     finish(self) -> Result[string, XmlError]                  // the first mistake, if one was made
+
+// XPath 1.0 (module sh.sysl.xml.xpath)
+compile(expr: string, ns: Map[string, string] = map()) -> Result[XPath, XPathError]   // prefix -> URI
+struct XPath
+    eval(self, tree, context: usize, vars = no_vars()) -> Result[XPathValue, XPathError]
+    eval_at(self, tree, context: XNode, vars = no_vars())             // an attribute or namespace node as context
+    select(self, tree, context, vars) -> Result[Buf[XNode], XPathError]   // `type` unless a node-set
+    eval_string / eval_number / eval_boolean(self, tree, context, vars)   // converted as string(), number(), boolean()
+enum XPathValue  NodeSet(nodes: Buf[XNode]) | Str(s: string) | Num(n: real) | Bool(b: bool)
+struct XNode     node: usize, kind: XKind, index: usize;  tree_node(i) -> XNode
+enum XKind       TreeNode | NamespaceNode | AttributeNode
+struct XPathError  reason, message: string, offset: usize
+no_vars() -> Map[string, XPathValue]                       // variables keyed `local` or `{uri}local`
+string_value(tree, n) / local_name / namespace_uri / qualified_name(tree, n) -> string
+in_scope_namespaces(tree, el) -> Buf[NsDecl]               // what an element's namespace nodes are
+string_of(tree, v) -> string;  number_of(tree, v) -> real;  boolean_of(v) -> bool
+number_to_string(x: real) -> string;  string_to_number(s: string) -> real;  xpath_round(x: real) -> real
 ```
 
 **One error type, with a stable reason.** Every refusal, reading or writing, is an `XmlError`. Its
@@ -184,6 +213,40 @@ prefix for an attribute.
 **The streaming writer holds its mistakes rather than stopping on them** and `finish` answers the
 first. Nothing is indented or reordered, so the same calls make the same bytes.
 
+## XPath 1.0
+
+**All of the 1999 Recommendation**: the full grammar with §3.7's lexical rules (an operator name, a
+`*` that multiplies, a function name, an axis name, each told apart as the spec says), the thirteen
+axes, every node test, predicates with proximity position counted backwards on the four reverse axes,
+variables, `|`, the four types and their conversions, and all 27 core functions. `id()` finds elements
+by the attributes the internal DTD subset declares of type `ID` (`Tree.ids`); a document without one
+has no IDs, as §4.1 says.
+
+**An `XNode` is the tree node, or an attribute or namespace node inside its element.** The tree keeps
+attributes and namespace declarations in their element, so an XPath node is a node index, a kind, and
+an index into the element's `attrs` or its in-scope namespaces. Document order is exact: an element,
+then its namespace nodes, then its attributes, then its children. An element's namespace nodes are
+the declarations it makes, then each ancestor's that no nearer one hides, then `xml`; `xmlns=""`
+takes the default out of scope. A run of adjacent text and CDATA siblings (CDATA kept apart, or a tree
+built by hand) is one text node, and an empty one is none, since XPath has neither. A tree read with
+namespaces off has only `xml` in scope, and its `xmlns` attributes are not attribute nodes.
+
+**Prefixes resolve when compiling**, through the map handed to `compile` (`xml` is always bound); an
+unprefixed name test is in no namespace, whatever default a document declares. A variable is bound
+by expanded name: `$v` is `"v"`, `$p:v` is `"{uri}v"`.
+
+**Numbers are IEEE 754 doubles throughout**: NaN, both infinities and negative zero survive every
+operator and function (`1 div round(-0.5)` is `-Infinity`), `mod` keeps the dividend's sign, no multiply
+is fused into an add, and `string()` writes a number as §4.2 says: `NaN`, `Infinity`, `0` for either
+zero, an integer without a point, anything else with the shortest digits that read back as the same
+double, never in exponent form (`1e21` is `1000000000000000000000`). `number()` reads only XPath's
+`Number` with optional whitespace and minus: `1e3`, `+5` and `Infinity` are NaN.
+
+**Errors have a stable `reason` and the byte `offset`** they are at. Compiling: `empty`, `char`,
+`literal`, `name`, `axis`, `operator`, `syntax`, `function`, `arity`, `prefix`. Evaluating: `variable`
+(unbound), `type` (a non-node-set where one is needed: a step or predicate after it, `|`, `count`, `sum`
+and the three name functions) and `context` (a node the tree does not have).
+
 ## Not here, on purpose
 
 - **External entities and the external DTD subset are never fetched.** Nothing here opens a file or a
@@ -200,7 +263,7 @@ first. Nothing is indented or reordered, so the same calls make the same bytes.
 
 ## Tests
 
-`sysl test .` runs 468 tests. They need `python3` on the path for the oracle, and `curl`, `shasum`
+`sysl test .` runs 564 tests, 94 of them XPath's. They need `python3` on the path for the oracle, and `curl`, `shasum`
 and `tar` and the network the first time, to fetch James Clark's `xmltest`. The suite is checked
 against:
 
@@ -221,6 +284,13 @@ against:
 - **Python's expat**, on fixtures that include the five parts of an `.xlsx` as Excel writes them and
   three written for the corners: names, values and namespaces are compared line by line, through both
   the tree and the events.
+- **libxml2 (MIT), for XPath**: 1,174 probes of random typed expressions over three documents
+  (`tests/xpath/`), each with the value libxml2 gave it, generated once by `tests/xpath_oracle.py` and
+  checked in, so the test needs neither; strings must match exactly and numbers to libxml2's 15
+  digits. The generator stays out of the corners where libxml2 2.9 departs from the Recommendation
+  (`following`/`preceding` from an attribute, how it writes fractions) and off the order of namespace
+  nodes, which is the implementation's to choose; hand tests cover those, with §2.5's examples and
+  every function definition's.
 - **Round trips**: random trees, every fixture and every conformance case that parses, written out
   and read back as the same tree.
 - **Edges and refusals**: each reason reached at least once, by the tree parser, the pull reader (which
@@ -229,4 +299,4 @@ against:
   processing-instruction corners and namespace scoping.
 
 Under AddressSanitizer (`SYSL_EXTRA_CFLAGS="-fsanitize=address -g" sysl test .`, instrumentation
-confirmed) all 468 pass with no report.
+confirmed) all 564 pass with no report.

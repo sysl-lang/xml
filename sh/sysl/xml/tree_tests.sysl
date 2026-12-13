@@ -1297,3 +1297,18 @@ parsed_trees_serialize_to_text_that_parses_back_to_them()
         val out = t.to_xml(0).unwrap()
         assert_eq(cdump(out), dump(t), s"$text written as $out")
 
+// -- attributes declared of type ID -------------------------------------------------------------------
+
+@test
+the_tree_records_each_attribute_the_subset_declares_an_id_once()
+    val t = parse("<!DOCTYPE r [<!ATTLIST e k ID #IMPLIED><!ATTLIST e k CDATA #IMPLIED><!ATTLIST e j IDREF #IMPLIED>" +
+        "<!ATTLIST e m IDREFS #IMPLIED><!ATTLIST f p:k ID #REQUIRED>]><r/>").unwrap()
+    assert_eq(t.ids.len(), 2)
+    assert_eq(t.ids[0], IdDecl("e", "k"))
+    assert_eq(t.ids[1], IdDecl("f", "p:k"))
+
+@test
+a_tree_without_a_dtd_or_built_by_hand_has_no_id_attributes()
+    assert_eq(parse("<r id='x'/>").unwrap().ids.len(), 0)
+    assert_eq(empty_tree().ids.len(), 0)
+

@@ -1,0 +1,1174 @@
+library.xml	S	count(//title/author)	0
+library.xml	N	-.75	-0.75
+library.xml	S	'A'	A
+library.xml	S	false()	false
+library.xml	S	count(((/text())[. > 2])[string-length(.) > 1])	0
+library.xml	N	string-length('e')	1
+library.xml	S	substring-after('b1', ' 4 ')	
+library.xml	S	/ancestor::*/self::n > (false() and 3 <= 0)	false
+library.xml	S	count((/ancestor::counts[not('12.50')]//self::note[last()])/ancestor-or-self::*//note[3][position() > last() - 1]//child::node()[1]/@issue)	0
+library.xml	N	10	10
+library.xml	S	string(//text()[position() != last() - 1])	\n  
+library.xml	S	(/child::*[following::author[//text()[3]/node()[child::note[position() != 1]/..]//*[last()]]//.]/parent::counts//descendant-or-self::note | self::book[position() >= 1][true()]/ancestor::n[false()][last() - 1] < (7. div 1) or 3 >= (0 div 0))	false
+library.xml	S	count(//self::shelf[0 = 7.][position() < 2]//*[true()][lang('e')])	0
+library.xml	N	sum((/text()//child::library[position() <= last() - 1][false()]/self::*[position() != last()][position() > last()])[. > 2])	0
+library.xml	S	string(/preceding-sibling::*/ancestor::*[position() = last()][3]//descendant-or-self::note[1])	
+library.xml	S	ceiling(1) > (/*)/title/child::book	false
+library.xml	S	count((/following::magazine//child::counts)[last()])	0
+library.xml	N	number(translate('Alpha', ' ', 'xyz'))	NaN
+library.xml	S	translate(substring('Ann', 0), 'pnA', '-')	
+library.xml	S	//ancestor::book/..	\n    AlphaAnnBob\n    BetaCy\n    \n    GammaDee\n  
+library.xml	S	count(child::text()[false()])	0
+library.xml	N	100	100
+library.xml	S	string(//child::note[library//*/ancestor-or-self::*[false()][true()]]/descendant-or-self::*[position() != last() - 1])	
+library.xml	S	(following-sibling::*/descendant::text()//@label[. > 2] and true())	false
+library.xml	S	count(/preceding::shelf)	0
+library.xml	N	2.5	2.5
+library.xml	S	substring(local-name(//following::*/descendant-or-self::text()), 0.5, .75)	
+library.xml	S	boolean(substring-before('b1', 'Ann'))	false
+library.xml	S	count((//preceding::author//child::node()/descendant-or-self::n)[. = 'Alpha'])	0
+library.xml	N	(ceiling(sum(/child::text()[//../descendant-or-self::*]//self::text()/ancestor::author[false()]//@year)) * floor((0 * 0)))	0
+library.xml	S	normalize-space('Alpha')	Alpha
+library.xml	S	//preceding::*[true()]//text()[position() >= 1]/descendant::magazine > concat('e', 'e')	false
+library.xml	S	count(/../node()[position() <= 1][position() < last()]/following-sibling::comment()[(7. + 3) <= (7. * -1.5)][2])	0
+library.xml	N	number(/node()/following::n[false()][true()] | /descendant::author/processing-instruction('note')//title)	NaN
+library.xml	S	'b1'	b1
+library.xml	S	local-name(//ancestor-or-self::title/ancestor-or-self::node()) != substring-after(string(2), namespace-uri(/author[false()]))	true
+library.xml	S	count((//self::text()[true()]/*/child::author[false()][node()//preceding-sibling::author[false()]//descendant-or-self::processing-instruction('note')[position() > last() - 1][true()]] | //text()//descendant-or-self::library/*)/preceding-sibling::*[/magazine[true()]//child::note/following-sibling::text()/@year]/following::comment()[position() = last() - 1]//child::*)	0
+library.xml	N	string-length('1999')	4
+library.xml	S	substring('Ann', .75, .75)	A
+library.xml	S	('b1' = ' 4 ' or starts-with('Alpha', '12.50'))	false
+library.xml	S	count(id('') | (//child::shelf)/following::counts/shelf)	0
+library.xml	N	sum(//parent::processing-instruction())	0
+library.xml	S	substring('Ann', 100, 7.)	
+library.xml	S	true()	true
+library.xml	S	count(//descendant-or-self::n)	4
+library.xml	S	concat(name((//descendant-or-self::n)[1]), '|', count((//descendant-or-self::n)[1]/ancestor-or-self::node()), '|', count((//descendant-or-self::n)[1]/preceding-sibling::node()), '|', count((//descendant-or-self::n)[1]/following-sibling::node()), '|', string((//descendant-or-self::n)[1]))	n|4|0|3|1
+library.xml	S	concat(name((//descendant-or-self::n)[2]), '|', count((//descendant-or-self::n)[2]/ancestor-or-self::node()), '|', count((//descendant-or-self::n)[2]/preceding-sibling::node()), '|', count((//descendant-or-self::n)[2]/following-sibling::node()), '|', string((//descendant-or-self::n)[2]))	n|4|1|2|2.5
+library.xml	S	concat(name((//descendant-or-self::n)[3]), '|', count((//descendant-or-self::n)[3]/ancestor-or-self::node()), '|', count((//descendant-or-self::n)[3]/preceding-sibling::node()), '|', count((//descendant-or-self::n)[3]/following-sibling::node()), '|', string((//descendant-or-self::n)[3]))	n|4|2|1| 4 
+library.xml	S	concat(name((//descendant-or-self::n)[4]), '|', count((//descendant-or-self::n)[4]/ancestor-or-self::node()), '|', count((//descendant-or-self::n)[4]/preceding-sibling::node()), '|', count((//descendant-or-self::n)[4]/following-sibling::node()), '|', string((//descendant-or-self::n)[4]))	n|4|3|0|-0
+library.xml	N	(sum(/../.) div number('e'))	NaN
+library.xml	S	string(floor(1))	1
+library.xml	S	string(//descendant::magazine) = id('s2')	false
+library.xml	S	count(node()[position() >= 2][position() <= 1]/counts[position() >= 1])	1
+library.xml	S	concat(name((node()[position() >= 2][position() <= 1]/counts[position() >= 1])[1]), '|', count((node()[position() >= 2][position() <= 1]/counts[position() >= 1])[1]/ancestor-or-self::node()), '|', count((node()[position() >= 2][position() <= 1]/counts[position() >= 1])[1]/preceding-sibling::node()), '|', count((node()[position() >= 2][position() <= 1]/counts[position() >= 1])[1]/following-sibling::node()), '|', string((node()[position() >= 2][position() <= 1]/counts[position() >= 1])[1]))	counts|3|7|1|12.5 4 -0
+library.xml	N	(0.25 * .75)	0.1875
+library.xml	S	translate('7', ' ', 'xyz')	7
+library.xml	S	contains(string(/*), string(3))	true
+library.xml	S	count(/ancestor::node()//text()//@*[2] | /child::node()[position() != 2]/@code | //following-sibling::counts[position() >= last()][true()]/counts[last()]//preceding::shelf)	0
+library.xml	N	(0.25 mod -0.5)	0.25
+library.xml	S	string((//counts[false()][//child::book//child::text()[position() <= last()]]/ancestor::comment()//preceding::node())[not(. = '')])	
+library.xml	S	boolean(/..//n/shelf)	false
+library.xml	S	count(/parent::node())	0
+library.xml	N	(.75 * number(preceding::text()[true()]/descendant::counts[last()]))	NaN
+library.xml	S	string(//ancestor::text()//book[position() >= last()][0.25 < 2.5]/@issue)	
+library.xml	S	string-length(' 4 ') <= -0	false
+library.xml	S	count(/following::node()[//ancestor-or-self::n/self::shelf[true()]//title <= (//ancestor::*[position() <= last() - 1])/preceding::node()[true()][/descendant-or-self::note[//*][false()]/shelf[/.]/@issue]//parent::library][/self::shelf <= /child::library[false()]/ancestor::book[true()]/@floor >= true()])	0
+library.xml	N	count((/following::comment()[true()][3]/parent::shelf[last() - 1])/ancestor-or-self::processing-instruction()[last()]/.)	0
+library.xml	S	string(//descendant-or-self::title//parent::counts//ancestor-or-self::book[position() = 1][lang('e')])	
+library.xml	S	(not((2.5 * 7.)) or contains(substring('Alpha', 2.5), namespace-uri(/following-sibling::title/descendant-or-self::*//@issue)))	true
+library.xml	S	count(((/ancestor::node()[false()][true()])[2])[. > 2] | id('b1 b3'))	2
+library.xml	S	concat(name((((/ancestor::node()[false()][true()])[2])[. > 2] | id('b1 b3'))[1]), '|', count((((/ancestor::node()[false()][true()])[2])[. > 2] | id('b1 b3'))[1]/ancestor-or-self::node()), '|', count((((/ancestor::node()[false()][true()])[2])[. > 2] | id('b1 b3'))[1]/preceding-sibling::node()), '|', count((((/ancestor::node()[false()][true()])[2])[. > 2] | id('b1 b3'))[1]/following-sibling::node()), '|', string((((/ancestor::node()[false()][true()])[2])[. > 2] | id('b1 b3'))[1]))	book|4|1|7|AlphaAnnBob
+library.xml	S	concat(name((((/ancestor::node()[false()][true()])[2])[. > 2] | id('b1 b3'))[2]), '|', count((((/ancestor::node()[false()][true()])[2])[. > 2] | id('b1 b3'))[2]/ancestor-or-self::node()), '|', count((((/ancestor::node()[false()][true()])[2])[. > 2] | id('b1 b3'))[2]/preceding-sibling::node()), '|', count((((/ancestor::node()[false()][true()])[2])[. > 2] | id('b1 b3'))[2]/following-sibling::node()), '|', string((((/ancestor::node()[false()][true()])[2])[. > 2] | id('b1 b3'))[2]))	book|4|7|1|GammaDee
+library.xml	N	(-1.5 - 0.25)	-1.75
+library.xml	S	'e'	e
+library.xml	S	/ancestor::note//processing-instruction()	
+library.xml	S	count(/ancestor-or-self::text()/ancestor-or-self::shelf[position() >= last() - 1][position() > last()]/library)	0
+library.xml	N	-(0.25 - 2.5)	2.25
+library.xml	S	string(/text()[/book[position() <= last()]//note//@*[. = 'b1']]/..)	
+library.xml	S	(/ancestor-or-self::n)/author//child::counts[position() >= 1][last() - 1] <= (/following::author//node()/@year)[position() < 2] = //ancestor::book[/ancestor::text()/preceding-sibling::book[true()]/following-sibling::node()//@year > 7.]/author//@year[last()]	true
+library.xml	S	count(((./ancestor-or-self::*)[false()])/counts)	0
+library.xml	N	3	3
+library.xml	S	' 4 '	 4 
+library.xml	S	sum(/..) != (3 + 0)	true
+library.xml	S	count((*//ancestor-or-self::n[3])/child::text()[last() - 1]/following::*[true()]//self::*)	0
+library.xml	N	sum(/ancestor::comment()[position() > last()] | /title[true()][false()])	0
+library.xml	S	'7'	7
+library.xml	S	//ancestor::node()[last() - 1][position() <= last() - 1]//shelf[3] = /preceding-sibling::*	false
+library.xml	S	count((id('b5 b4 b4'))/counts/following::title | //parent::processing-instruction('note')[contains('e', 'Ann')]/child::library)	0
+library.xml	N	7.	7
+library.xml	S	normalize-space('b1')	b1
+library.xml	S	0.25 = 3	false
+library.xml	S	count(/child::comment() | //./@label | (/n)[position() = 2])	4
+library.xml	S	concat(name((/child::comment() | //./@label | (/n)[position() = 2])[1]), '|', count((/child::comment() | //./@label | (/n)[position() = 2])[1]/ancestor-or-self::node()), '|', count((/child::comment() | //./@label | (/n)[position() = 2])[1]/preceding-sibling::node()), '|', count((/child::comment() | //./@label | (/n)[position() = 2])[1]/following-sibling::node()), '|', string((/child::comment() | //./@label | (/n)[position() = 2])[1]))	|2|0|2| the catalogue 
+library.xml	S	concat(name((/child::comment() | //./@label | (/n)[position() = 2])[2]), '|', count((/child::comment() | //./@label | (/n)[position() = 2])[2]/ancestor-or-self::node()), '|', count((/child::comment() | //./@label | (/n)[position() = 2])[2]/preceding-sibling::node()), '|', count((/child::comment() | //./@label | (/n)[position() = 2])[2]/following-sibling::node()), '|', string((/child::comment() | //./@label | (/n)[position() = 2])[2]))	label|4|0|0|s1
+library.xml	S	concat(name((/child::comment() | //./@label | (/n)[position() = 2])[3]), '|', count((/child::comment() | //./@label | (/n)[position() = 2])[3]/ancestor-or-self::node()), '|', count((/child::comment() | //./@label | (/n)[position() = 2])[3]/preceding-sibling::node()), '|', count((/child::comment() | //./@label | (/n)[position() = 2])[3]/following-sibling::node()), '|', string((/child::comment() | //./@label | (/n)[position() = 2])[3]))	label|4|0|0|s2
+library.xml	S	concat(name((/child::comment() | //./@label | (/n)[position() = 2])[4]), '|', count((/child::comment() | //./@label | (/n)[position() = 2])[4]/ancestor-or-self::node()), '|', count((/child::comment() | //./@label | (/n)[position() = 2])[4]/preceding-sibling::node()), '|', count((/child::comment() | //./@label | (/n)[position() = 2])[4]/following-sibling::node()), '|', string((/child::comment() | //./@label | (/n)[position() = 2])[4]))	label|4|0|0|s3
+library.xml	N	sum(*/child::node()[true()][position() = last() - 1]/descendant::node()[1][last() - 1])	0
+library.xml	S	namespace-uri(/descendant::title//descendant::node()[/preceding::counts]//@price | child::n//parent::shelf)	
+library.xml	S	(3 = .75 or starts-with('Alpha', ''))	true
+library.xml	S	count(id('b5 b4 b4'))	2
+library.xml	S	concat(name((id('b5 b4 b4'))[1]), '|', count((id('b5 b4 b4'))[1]/ancestor-or-self::node()), '|', count((id('b5 b4 b4'))[1]/preceding-sibling::node()), '|', count((id('b5 b4 b4'))[1]/following-sibling::node()), '|', string((id('b5 b4 b4'))[1]))	book|4|1|5|Delta
+library.xml	S	concat(name((id('b5 b4 b4'))[2]), '|', count((id('b5 b4 b4'))[2]/ancestor-or-self::node()), '|', count((id('b5 b4 b4'))[2]/preceding-sibling::node()), '|', count((id('b5 b4 b4'))[2]/following-sibling::node()), '|', string((id('b5 b4 b4'))[2]))	book|4|5|1|ZetaAnnEveFay
+library.xml	N	(7. + 2.5)	9.5
+library.xml	S	normalize-space(string(2))	2
+library.xml	S	/child::text()/self::text()//@issue	
+library.xml	S	count((child::text()[/following::magazine/note[true()]/ancestor::author])[. > 2])	0
+library.xml	N	0	0
+library.xml	S	translate(string(//.), ' ', '')	\n\nAlphaAnnBob\nBetaCy\n\nGammaDee\n\n\nDelta\nEpsilonb1b3\nZetaAnnEveFay\n\n\n12.54-0\n
+library.xml	S	number(//library/book) = //descendant::author[1]	false
+library.xml	S	count((note[position() >= 2][/..//comment()[false()][/node()//following::title]/@floor])[. > 2])	0
+library.xml	N	2.5	2.5
+library.xml	S	''	
+library.xml	S	starts-with('', '12.50')	false
+library.xml	S	count(child::text()/preceding-sibling::note/parent::*[3])	0
+library.xml	N	number(descendant-or-self::note/./following-sibling::library[1]//@year | /n)	NaN
+library.xml	S	concat(string(floor(0)), substring(substring-before('12.50', '7'), (.75 mod 7.), -0))	0
+library.xml	S	number(/self::author/descendant-or-self::counts/following-sibling::comment()[1][position() != 2]) <= 2	false
+library.xml	S	count(node()[1]/descendant::text()[position() != last() - 1])	0
+library.xml	N	ceiling(round((0.5 div .75)))	1
+library.xml	S	substring('12.50', 100, 0.25)	
+library.xml	S	id('s2') = floor(number('1999'))	false
+library.xml	S	count(/parent::title[false() <= //preceding::counts[false()]]//.)	0
+library.xml	N	sum(//child::counts[true()]/author/child::note/@label)	0
+library.xml	S	substring-before(string(count(/ancestor-or-self::book[true()]//..)), substring-after('1999', substring('e', 1)))	
+library.xml	S	lang('fr')	false
+library.xml	S	count(//ancestor-or-self::comment()/self::magazine[contains(translate('Ann', ' ', '-'), substring-before('b1', 's2'))])	0
+library.xml	N	.75	0.75
+library.xml	S	'b1'	b1
+library.xml	S	(/preceding-sibling::note[true()][false()]/parent::*//child::processing-instruction('note') or starts-with('A', normalize-space('s2')))	false
+library.xml	S	count((note/child::node())/self::* | //..)	29
+library.xml	S	concat(name(((note/child::node())/self::* | //..)[1]), '|', count(((note/child::node())/self::* | //..)[1]/ancestor-or-self::node()), '|', count(((note/child::node())/self::* | //..)[1]/preceding-sibling::node()), '|', count(((note/child::node())/self::* | //..)[1]/following-sibling::node()), '|', string(((note/child::node())/self::* | //..)[1]))	|1|0|0|\n  \n    AlphaAnnBob\n    BetaCy\n    \n    GammaDee\n  \n  \n    Delta\n    Epsilonb1 b3\n    ZetaAnnEveFay\n  \n  \n  12.5 4 -0\n
+library.xml	S	concat(name(((note/child::node())/self::* | //..)[2]), '|', count(((note/child::node())/self::* | //..)[2]/ancestor-or-self::node()), '|', count(((note/child::node())/self::* | //..)[2]/preceding-sibling::node()), '|', count(((note/child::node())/self::* | //..)[2]/following-sibling::node()), '|', string(((note/child::node())/self::* | //..)[2]))	library|2|1|1|\n  \n    AlphaAnnBob\n    BetaCy\n    \n    GammaDee\n  \n  \n    Delta\n    Epsilonb1 b3\n    ZetaAnnEveFay\n  \n  \n  12.5 4 -0\n
+library.xml	S	concat(name(((note/child::node())/self::* | //..)[3]), '|', count(((note/child::node())/self::* | //..)[3]/ancestor-or-self::node()), '|', count(((note/child::node())/self::* | //..)[3]/preceding-sibling::node()), '|', count(((note/child::node())/self::* | //..)[3]/following-sibling::node()), '|', string(((note/child::node())/self::* | //..)[3]))	shelf|3|1|7|\n    AlphaAnnBob\n    BetaCy\n    \n    GammaDee\n  
+library.xml	S	concat(name(((note/child::node())/self::* | //..)[29]), '|', count(((note/child::node())/self::* | //..)[29]/ancestor-or-self::node()), '|', count(((note/child::node())/self::* | //..)[29]/preceding-sibling::node()), '|', count(((note/child::node())/self::* | //..)[29]/following-sibling::node()), '|', string(((note/child::node())/self::* | //..)[29]))	n|4|3|0|-0
+library.xml	N	round(0.25)	0
+library.xml	S	'e'	e
+library.xml	S	not(/self::author[false()][false()]//@label)	true
+library.xml	S	count(//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)	65
+library.xml	S	concat(name((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[1]), '|', count((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[1]/ancestor-or-self::node()), '|', count((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[1]/preceding-sibling::node()), '|', count((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[1]/following-sibling::node()), '|', string((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[1]))	|2|0|2| the catalogue 
+library.xml	S	concat(name((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[2]), '|', count((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[2]/ancestor-or-self::node()), '|', count((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[2]/preceding-sibling::node()), '|', count((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[2]/following-sibling::node()), '|', string((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[2]))	library|2|1|1|\n  \n    AlphaAnnBob\n    BetaCy\n    \n    GammaDee\n  \n  \n    Delta\n    Epsilonb1 b3\n    ZetaAnnEveFay\n  \n  \n  12.5 4 -0\n
+library.xml	S	concat(name((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[3]), '|', count((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[3]/ancestor-or-self::node()), '|', count((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[3]/preceding-sibling::node()), '|', count((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[3]/following-sibling::node()), '|', string((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[3]))	|3|0|8|\n  
+library.xml	S	concat(name((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[65]), '|', count((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[65]/ancestor-or-self::node()), '|', count((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[65]/preceding-sibling::node()), '|', count((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[65]/following-sibling::node()), '|', string((//node() | (/*[position() > last()][3]//node()//.)/preceding-sibling::magazine[last()][/self::comment()[true()]/following-sibling::library//..]/.)[65]))	trailer|2|2|0|done
+library.xml	N	(number(string(following-sibling::author/../.)) + (2 div -1.5))	NaN
+library.xml	S	local-name(/comment()[position() != 1]/child::n | //note[ancestor-or-self::library//..//@label][position() < 2]/parent::*)	magazine
+library.xml	S	.75 = 7.	false
+library.xml	S	count(/preceding::*[1]//shelf//parent::shelf | /descendant::*[(false() and /*[position() != last()]/descendant-or-self::title[position() < 1]//@year)]//./self::note[lang('EN')][.75 > 7.])	0
+library.xml	N	(number(/self::book/following-sibling::library[position() = last()]/@issue[not(. = '')]) + 0.25)	NaN
+library.xml	S	substring-before('7', string(/child::shelf[true()]/descendant-or-self::node()[false()]/@price))	
+library.xml	S	's2' != ' 4 '	true
+library.xml	S	count(/child::*[last() - 1]/./author | //library[false()] | (/text()//descendant::n[true()][true()]/ancestor-or-self::text())[string-length(.) > 1])	0
+library.xml	N	number('Ann')	NaN
+library.xml	S	concat('1999', normalize-space(' 4 '))	19994
+library.xml	S	(/./.)[string-length(.) > 1] | id('') >= /ancestor::note[false()] | /descendant-or-self::text()[false()]/preceding-sibling::text() | id('')	false
+library.xml	S	count(id(''))	0
+library.xml	N	-3	-3
+library.xml	S	string(1)	1
+library.xml	S	sum(descendant::shelf[/descendant-or-self::*]//preceding::node()/child::*[true()][true()]/@code) = sum(//*[false()][position() < last() - 1]/..)	false
+library.xml	S	count(//preceding-sibling::text()[position() <= last()][/../following-sibling::shelf[true()]/self::counts]/@floor | ancestor::*/preceding-sibling::n/child::node()[true()] | /magazine[/preceding::comment()//child::library >= 's2']//child::*)	0
+library.xml	N	2	2
+library.xml	S	string(string-length(name(/self::text()/./@*)))	0
+library.xml	S	'b1' = '7'	false
+library.xml	S	count(((//node()//following::*//*[3][position() >= last() - 1])/*[last() - 1]/counts[last()][1]//@price)[position() != last()])	0
+library.xml	N	1	1
+library.xml	S	string(/shelf//@issue | //counts[position() < last() - 1]/magazine[false()][last() - 1]/comment()[/child::*][2])	
+library.xml	S	starts-with(normalize-space('7'), local-name(//child::n[/node()[last() - 1][last()]/node()[//.//descendant-or-self::node()[position() = last() - 1]/following::magazine[position() >= 2]][true()]]//preceding-sibling::n))	true
+library.xml	S	count(/..//preceding-sibling::title)	0
+library.xml	N	(-1.5 + 7.)	5.5
+library.xml	S	string(/following-sibling::n[false()]/child::library/following::counts | //node()[3]/book[/ancestor-or-self::title//self::processing-instruction('trailer')][position() <= last() - 1] | /parent::n/..)	
+library.xml	S	normalize-space('b1') != translate('', 'abc', 'X')	true
+library.xml	S	count(((//.)[position() < 1])[1])	0
+library.xml	N	100	100
+library.xml	S	name((/note[position() > 1])[last() - 1])	
+library.xml	S	round(1) >= 10	false
+library.xml	S	count(/following-sibling::*/@year)	0
+library.xml	N	(floor(sum(//descendant::n)) div floor(-1))	-7
+library.xml	S	local-name(/node()[/child::note[true()][true()]/text()/descendant::node()[1]]//self::shelf[true()])	
+library.xml	S	starts-with(string(string-length('A')), normalize-space(concat('s2', '')))	false
+library.xml	S	count((//child::node()[2]/.)[string-length(.) > 1])	10
+library.xml	S	concat(name(((//child::node()[2]/.)[string-length(.) > 1])[1]), '|', count(((//child::node()[2]/.)[string-length(.) > 1])[1]/ancestor-or-self::node()), '|', count(((//child::node()[2]/.)[string-length(.) > 1])[1]/preceding-sibling::node()), '|', count(((//child::node()[2]/.)[string-length(.) > 1])[1]/following-sibling::node()), '|', string(((//child::node()[2]/.)[string-length(.) > 1])[1]))	library|2|1|1|\n  \n    AlphaAnnBob\n    BetaCy\n    \n    GammaDee\n  \n  \n    Delta\n    Epsilonb1 b3\n    ZetaAnnEveFay\n  \n  \n  12.5 4 -0\n
+library.xml	S	concat(name(((//child::node()[2]/.)[string-length(.) > 1])[2]), '|', count(((//child::node()[2]/.)[string-length(.) > 1])[2]/ancestor-or-self::node()), '|', count(((//child::node()[2]/.)[string-length(.) > 1])[2]/preceding-sibling::node()), '|', count(((//child::node()[2]/.)[string-length(.) > 1])[2]/following-sibling::node()), '|', string(((//child::node()[2]/.)[string-length(.) > 1])[2]))	shelf|3|1|7|\n    AlphaAnnBob\n    BetaCy\n    \n    GammaDee\n  
+library.xml	S	concat(name(((//child::node()[2]/.)[string-length(.) > 1])[3]), '|', count(((//child::node()[2]/.)[string-length(.) > 1])[3]/ancestor-or-self::node()), '|', count(((//child::node()[2]/.)[string-length(.) > 1])[3]/preceding-sibling::node()), '|', count(((//child::node()[2]/.)[string-length(.) > 1])[3]/following-sibling::node()), '|', string(((//child::node()[2]/.)[string-length(.) > 1])[3]))	book|4|1|7|AlphaAnnBob
+library.xml	S	concat(name(((//child::node()[2]/.)[string-length(.) > 1])[10]), '|', count(((//child::node()[2]/.)[string-length(.) > 1])[10]/ancestor-or-self::node()), '|', count(((//child::node()[2]/.)[string-length(.) > 1])[10]/preceding-sibling::node()), '|', count(((//child::node()[2]/.)[string-length(.) > 1])[10]/following-sibling::node()), '|', string(((//child::node()[2]/.)[string-length(.) > 1])[10]))	n|4|1|2|2.5
+library.xml	N	number(concat('e', 'A'))	NaN
+library.xml	S	substring-before('7', '')	
+library.xml	S	(/ancestor-or-self::node()//node()[false()][true()]//descendant-or-self::node())[string-length(.) > 1] != ceiling(0)	false
+library.xml	S	count(((preceding::counts)[. = '7'] | (//preceding-sibling::text()/..//@price)[string-length(.) > 1])[1])	1
+library.xml	S	concat(name((((preceding::counts)[. = '7'] | (//preceding-sibling::text()/..//@price)[string-length(.) > 1])[1])[1]), '|', count((((preceding::counts)[. = '7'] | (//preceding-sibling::text()/..//@price)[string-length(.) > 1])[1])[1]/ancestor-or-self::node()), '|', count((((preceding::counts)[. = '7'] | (//preceding-sibling::text()/..//@price)[string-length(.) > 1])[1])[1]/preceding-sibling::node()), '|', count((((preceding::counts)[. = '7'] | (//preceding-sibling::text()/..//@price)[string-length(.) > 1])[1])[1]/following-sibling::node()), '|', string((((preceding::counts)[. = '7'] | (//preceding-sibling::text()/..//@price)[string-length(.) > 1])[1])[1]))	price|5|0|0|12.50
+library.xml	N	sum((/../following::*/../@price)[not(. = '')] | //following-sibling::comment()/@issue)	0
+library.xml	S	string(10)	10
+library.xml	S	(sum(/.) - 1) >= sum(/preceding::node()[1]//@floor)	false
+library.xml	S	count(//shelf[position() <= last() - 1]//following::*[//ancestor-or-self::text()[true()][position() > last()]/child::title[/following::text()//@price]/@issue] | /ancestor::comment()//self::n[//text()[true()]]/@floor)	0
+library.xml	N	count(/magazine/preceding::n/@*)	0
+library.xml	S	string(/following-sibling::shelf//.)	
+library.xml	S	(not(false()) or 1 >= 1)	true
+library.xml	S	count(//ancestor-or-self::*/author[last()]/node())	4
+library.xml	S	concat(name((//ancestor-or-self::*/author[last()]/node())[1]), '|', count((//ancestor-or-self::*/author[last()]/node())[1]/ancestor-or-self::node()), '|', count((//ancestor-or-self::*/author[last()]/node())[1]/preceding-sibling::node()), '|', count((//ancestor-or-self::*/author[last()]/node())[1]/following-sibling::node()), '|', string((//ancestor-or-self::*/author[last()]/node())[1]))	|6|0|0|Bob
+library.xml	S	concat(name((//ancestor-or-self::*/author[last()]/node())[2]), '|', count((//ancestor-or-self::*/author[last()]/node())[2]/ancestor-or-self::node()), '|', count((//ancestor-or-self::*/author[last()]/node())[2]/preceding-sibling::node()), '|', count((//ancestor-or-self::*/author[last()]/node())[2]/following-sibling::node()), '|', string((//ancestor-or-self::*/author[last()]/node())[2]))	|6|0|0|Cy
+library.xml	S	concat(name((//ancestor-or-self::*/author[last()]/node())[3]), '|', count((//ancestor-or-self::*/author[last()]/node())[3]/ancestor-or-self::node()), '|', count((//ancestor-or-self::*/author[last()]/node())[3]/preceding-sibling::node()), '|', count((//ancestor-or-self::*/author[last()]/node())[3]/following-sibling::node()), '|', string((//ancestor-or-self::*/author[last()]/node())[3]))	|6|0|0|Dee
+library.xml	S	concat(name((//ancestor-or-self::*/author[last()]/node())[4]), '|', count((//ancestor-or-self::*/author[last()]/node())[4]/ancestor-or-self::node()), '|', count((//ancestor-or-self::*/author[last()]/node())[4]/preceding-sibling::node()), '|', count((//ancestor-or-self::*/author[last()]/node())[4]/following-sibling::node()), '|', string((//ancestor-or-self::*/author[last()]/node())[4]))	|6|0|0|Fay
+library.xml	N	number(concat(string(2), normalize-space('7')))	27
+library.xml	S	string(1)	1
+library.xml	S	0.5 >= -1.5	true
+library.xml	S	count((/child::counts[false()]/following::title)[. = 's2'])	0
+library.xml	N	3	3
+library.xml	S	' 4 '	 4 
+library.xml	S	-7. != sum(//text())	true
+library.xml	S	count((//ancestor::*/preceding-sibling::*)/library/self::note['Ann' >= //following::library[position() != 1][position() > last() - 1]][3])	0
+library.xml	N	sum(*)	NaN
+library.xml	S	translate(translate('1999', 'pnA', '-'), 'e1', '')	999
+library.xml	S	substring('e', 0.5) = local-name(/.//preceding-sibling::comment()/..//@floor[string-length(.) > 1])	false
+library.xml	S	count(//child::node() | //ancestor::*[position() = last()])	65
+library.xml	S	concat(name((//child::node() | //ancestor::*[position() = last()])[1]), '|', count((//child::node() | //ancestor::*[position() = last()])[1]/ancestor-or-self::node()), '|', count((//child::node() | //ancestor::*[position() = last()])[1]/preceding-sibling::node()), '|', count((//child::node() | //ancestor::*[position() = last()])[1]/following-sibling::node()), '|', string((//child::node() | //ancestor::*[position() = last()])[1]))	|2|0|2| the catalogue 
+library.xml	S	concat(name((//child::node() | //ancestor::*[position() = last()])[2]), '|', count((//child::node() | //ancestor::*[position() = last()])[2]/ancestor-or-self::node()), '|', count((//child::node() | //ancestor::*[position() = last()])[2]/preceding-sibling::node()), '|', count((//child::node() | //ancestor::*[position() = last()])[2]/following-sibling::node()), '|', string((//child::node() | //ancestor::*[position() = last()])[2]))	library|2|1|1|\n  \n    AlphaAnnBob\n    BetaCy\n    \n    GammaDee\n  \n  \n    Delta\n    Epsilonb1 b3\n    ZetaAnnEveFay\n  \n  \n  12.5 4 -0\n
+library.xml	S	concat(name((//child::node() | //ancestor::*[position() = last()])[3]), '|', count((//child::node() | //ancestor::*[position() = last()])[3]/ancestor-or-self::node()), '|', count((//child::node() | //ancestor::*[position() = last()])[3]/preceding-sibling::node()), '|', count((//child::node() | //ancestor::*[position() = last()])[3]/following-sibling::node()), '|', string((//child::node() | //ancestor::*[position() = last()])[3]))	|3|0|8|\n  
+library.xml	S	concat(name((//child::node() | //ancestor::*[position() = last()])[65]), '|', count((//child::node() | //ancestor::*[position() = last()])[65]/ancestor-or-self::node()), '|', count((//child::node() | //ancestor::*[position() = last()])[65]/preceding-sibling::node()), '|', count((//child::node() | //ancestor::*[position() = last()])[65]/following-sibling::node()), '|', string((//child::node() | //ancestor::*[position() = last()])[65]))	trailer|2|2|0|done
+library.xml	N	0	0
+library.xml	S	name((/../@issue)[. > 2])	
+library.xml	S	(/ancestor::title | /following::node()[3]//..)[. > 2] <= -(0.25 - 100)	false
+library.xml	S	count(((/descendant::book/magazine[position() <= last() - 1][/child::n[1]])[1])[string-length(.) > 1])	0
+library.xml	N	1	1
+library.xml	S	normalize-space(namespace-uri((/./n)[last() - 1]))	
+library.xml	S	contains(namespace-uri(/parent::text()[position() != last() - 1]//descendant-or-self::note[/preceding-sibling::counts[position() >= last()]/.//.][//*/magazine]/descendant-or-self::magazine[false()] | child::library), concat(concat('A', 'Alpha'), substring-before('7', 'e')))	false
+library.xml	S	count(/child::author[2])	0
+library.xml	N	0	0
+library.xml	S	namespace-uri(/.//../@year)	
+library.xml	S	floor(-1.5) = sum(child::magazine[last() - 1]/.//@label)	false
+library.xml	S	count(/*//counts[author[true()][/preceding-sibling::text()//following::n[position() != last()][1]]/child::processing-instruction('note')/..])	0
+library.xml	N	ceiling(7.)	7
+library.xml	S	translate('b1', 'e1', 'X')	b
+library.xml	S	string((/ancestor-or-self::author[3][true()]/./self::library[last() - 1])[. > 2]) != name(/child::*/descendant-or-self::author[true()] | /..//book/preceding::note[1])	true
+library.xml	S	count((child::title[true()])[position() < 2] | /following::processing-instruction('note') | (/descendant::*//author//preceding-sibling::author[true()][/child::node()[position() <= last()][author[true()]]])[string-length(.) > 1])	0
+library.xml	N	-0.25	-0.25
+library.xml	S	string(//./self::processing-instruction()[2]/title)	
+library.xml	S	(3 * 2.5) > sum((/shelf[true()])/descendant::shelf[true()]//descendant-or-self::n)	true
+library.xml	S	count(child::processing-instruction('trailer')[last()][true()] | preceding::n[position() <= last()][false()])	1
+library.xml	S	concat(name((child::processing-instruction('trailer')[last()][true()] | preceding::n[position() <= last()][false()])[1]), '|', count((child::processing-instruction('trailer')[last()][true()] | preceding::n[position() <= last()][false()])[1]/ancestor-or-self::node()), '|', count((child::processing-instruction('trailer')[last()][true()] | preceding::n[position() <= last()][false()])[1]/preceding-sibling::node()), '|', count((child::processing-instruction('trailer')[last()][true()] | preceding::n[position() <= last()][false()])[1]/following-sibling::node()), '|', string((child::processing-instruction('trailer')[last()][true()] | preceding::n[position() <= last()][false()])[1]))	trailer|2|2|0|done
+library.xml	N	sum(descendant-or-self::text()/@floor)	0
+library.xml	S	'1999'	1999
+library.xml	S	starts-with('', '7')	false
+library.xml	S	count((//.)[position() != 1] | /ancestor-or-self::shelf)	65
+library.xml	S	concat(name(((//.)[position() != 1] | /ancestor-or-self::shelf)[1]), '|', count(((//.)[position() != 1] | /ancestor-or-self::shelf)[1]/ancestor-or-self::node()), '|', count(((//.)[position() != 1] | /ancestor-or-self::shelf)[1]/preceding-sibling::node()), '|', count(((//.)[position() != 1] | /ancestor-or-self::shelf)[1]/following-sibling::node()), '|', string(((//.)[position() != 1] | /ancestor-or-self::shelf)[1]))	|2|0|2| the catalogue 
+library.xml	S	concat(name(((//.)[position() != 1] | /ancestor-or-self::shelf)[2]), '|', count(((//.)[position() != 1] | /ancestor-or-self::shelf)[2]/ancestor-or-self::node()), '|', count(((//.)[position() != 1] | /ancestor-or-self::shelf)[2]/preceding-sibling::node()), '|', count(((//.)[position() != 1] | /ancestor-or-self::shelf)[2]/following-sibling::node()), '|', string(((//.)[position() != 1] | /ancestor-or-self::shelf)[2]))	library|2|1|1|\n  \n    AlphaAnnBob\n    BetaCy\n    \n    GammaDee\n  \n  \n    Delta\n    Epsilonb1 b3\n    ZetaAnnEveFay\n  \n  \n  12.5 4 -0\n
+library.xml	S	concat(name(((//.)[position() != 1] | /ancestor-or-self::shelf)[3]), '|', count(((//.)[position() != 1] | /ancestor-or-self::shelf)[3]/ancestor-or-self::node()), '|', count(((//.)[position() != 1] | /ancestor-or-self::shelf)[3]/preceding-sibling::node()), '|', count(((//.)[position() != 1] | /ancestor-or-self::shelf)[3]/following-sibling::node()), '|', string(((//.)[position() != 1] | /ancestor-or-self::shelf)[3]))	|3|0|8|\n  
+library.xml	S	concat(name(((//.)[position() != 1] | /ancestor-or-self::shelf)[65]), '|', count(((//.)[position() != 1] | /ancestor-or-self::shelf)[65]/ancestor-or-self::node()), '|', count(((//.)[position() != 1] | /ancestor-or-self::shelf)[65]/preceding-sibling::node()), '|', count(((//.)[position() != 1] | /ancestor-or-self::shelf)[65]/following-sibling::node()), '|', string(((//.)[position() != 1] | /ancestor-or-self::shelf)[65]))	trailer|2|2|0|done
+library.xml	N	number(namespace-uri(/ancestor::*[position() > last()]/..))	NaN
+library.xml	S	string(/preceding::n[true()][position() >= last()]/@price)	
+library.xml	S	/note[1]/child::library[false()][3]//descendant-or-self::n[true()] >= /.//following-sibling::author//.	false
+library.xml	S	count(child::n//processing-instruction() | //parent::*//text()/@price)	0
+library.xml	N	count(/self::title[true()]/text())	0
+library.xml	S	concat(' 4 ', 'b1')	 4 b1
+library.xml	S	(number(preceding-sibling::node()[3]/node()[position() > last()][false()]//self::processing-instruction()) * number('Alpha')) >= count(/descendant::text()//text())	false
+library.xml	S	count(counts[/ancestor-or-self::node()/descendant::counts[true()][false()]//child::n[last() - 1] <= false()])	0
+library.xml	N	--7.	7
+library.xml	S	string(/preceding-sibling::text()/n//node() | (/preceding-sibling::shelf/child::n[false()])[position() = 1])	
+library.xml	S	not(name((/self::library/./following-sibling::*[false()][1])[position() > last()]))	true
+library.xml	S	count(note[last()]/@label | preceding-sibling::*[//following-sibling::comment()]//title[2][3])	0
+library.xml	N	number(/following::node()[true()]/../self::n[true()])	NaN
+library.xml	S	'e'	e
+library.xml	S	/note//magazine[position() > 1] | /. = normalize-space('1999')	false
+library.xml	S	count((/child::*/following-sibling::note[/preceding-sibling::*]/descendant::*[position() <= last()][false()]/@price)[. > 2])	0
+library.xml	N	-(0.5 - 0.5)	0
+library.xml	S	local-name((/preceding::note/child::*)[. = 'Ann'])	
+library.xml	S	number(/ancestor-or-self::library) > number(substring-before('A', 'Alpha'))	false
+library.xml	S	count(following-sibling::author[1][/./descendant-or-self::note] | /following-sibling::magazine | /parent::processing-instruction()[position() > 1])	0
+library.xml	N	((-1.5 div 7.) - 7.)	-7.214285714285714
+library.xml	S	concat('12.50', 'Ann')	12.50Ann
+library.xml	S	(false() or child::text()[false()]/parent::note)	false
+library.xml	S	count((/child::title[2] | /descendant::processing-instruction('trailer'))[position() <= 2])	1
+library.xml	S	concat(name(((/child::title[2] | /descendant::processing-instruction('trailer'))[position() <= 2])[1]), '|', count(((/child::title[2] | /descendant::processing-instruction('trailer'))[position() <= 2])[1]/ancestor-or-self::node()), '|', count(((/child::title[2] | /descendant::processing-instruction('trailer'))[position() <= 2])[1]/preceding-sibling::node()), '|', count(((/child::title[2] | /descendant::processing-instruction('trailer'))[position() <= 2])[1]/following-sibling::node()), '|', string(((/child::title[2] | /descendant::processing-instruction('trailer'))[position() <= 2])[1]))	trailer|2|2|0|done
+library.xml	N	0.25	0.25
+library.xml	S	'e'	e
+library.xml	S	not((/child::note < note[3]/preceding-sibling::library/.. and 'b1' <= child::title[3]//@code))	true
+library.xml	S	count((/./child::text())[string-length(.) > 1])	0
+library.xml	N	(sum(parent::book[1]) div --1.5)	0
+library.xml	S	namespace-uri(/following::note[2][last() - 1]/@year)	
+library.xml	S	contains('', 's2')	false
+library.xml	S	count((descendant::n[.75 >= .75])[string-length(.) > 1])	3
+library.xml	S	concat(name(((descendant::n[.75 >= .75])[string-length(.) > 1])[1]), '|', count(((descendant::n[.75 >= .75])[string-length(.) > 1])[1]/ancestor-or-self::node()), '|', count(((descendant::n[.75 >= .75])[string-length(.) > 1])[1]/preceding-sibling::node()), '|', count(((descendant::n[.75 >= .75])[string-length(.) > 1])[1]/following-sibling::node()), '|', string(((descendant::n[.75 >= .75])[string-length(.) > 1])[1]))	n|4|1|2|2.5
+library.xml	S	concat(name(((descendant::n[.75 >= .75])[string-length(.) > 1])[2]), '|', count(((descendant::n[.75 >= .75])[string-length(.) > 1])[2]/ancestor-or-self::node()), '|', count(((descendant::n[.75 >= .75])[string-length(.) > 1])[2]/preceding-sibling::node()), '|', count(((descendant::n[.75 >= .75])[string-length(.) > 1])[2]/following-sibling::node()), '|', string(((descendant::n[.75 >= .75])[string-length(.) > 1])[2]))	n|4|2|1| 4 
+library.xml	S	concat(name(((descendant::n[.75 >= .75])[string-length(.) > 1])[3]), '|', count(((descendant::n[.75 >= .75])[string-length(.) > 1])[3]/ancestor-or-self::node()), '|', count(((descendant::n[.75 >= .75])[string-length(.) > 1])[3]/preceding-sibling::node()), '|', count(((descendant::n[.75 >= .75])[string-length(.) > 1])[3]/following-sibling::node()), '|', string(((descendant::n[.75 >= .75])[string-length(.) > 1])[3]))	n|4|3|0|-0
+library.xml	N	ceiling(2.5)	3
+library.xml	S	string(-1)	-1
+library.xml	S	false()	false
+library.xml	S	count(/..)	0
+library.xml	N	sum(//descendant-or-self::comment()//@price)	0
+library.xml	S	translate(translate(' 4 ', ' ', ''), 'abc', 'xyz')	4
+library.xml	S	//text() > //author[false()]/n[3]//@label	false
+library.xml	S	count(preceding::node()[starts-with('A', '7')]/ancestor-or-self::counts)	0
+library.xml	N	-7.	-7
+library.xml	S	namespace-uri(descendant-or-self::*[false()])	
+library.xml	S	(lang('en') and (/.//.)/..//@* = //shelf[false()][false()]//preceding-sibling::n)	false
+library.xml	S	count(id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])	5
+library.xml	S	concat(name((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[1]), '|', count((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[1]/ancestor-or-self::node()), '|', count((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[1]/preceding-sibling::node()), '|', count((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[1]/following-sibling::node()), '|', string((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[1]))	|4|8|0|\n  
+library.xml	S	concat(name((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[2]), '|', count((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[2]/ancestor-or-self::node()), '|', count((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[2]/preceding-sibling::node()), '|', count((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[2]/following-sibling::node()), '|', string((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[2]))	book|4|1|5|Delta
+library.xml	S	concat(name((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[3]), '|', count((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[3]/ancestor-or-self::node()), '|', count((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[3]/preceding-sibling::node()), '|', count((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[3]/following-sibling::node()), '|', string((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[3]))	book|4|5|1|ZetaAnnEveFay
+library.xml	S	concat(name((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[5]), '|', count((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[5]/ancestor-or-self::node()), '|', count((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[5]/preceding-sibling::node()), '|', count((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[5]/following-sibling::node()), '|', string((id('b5 b4 b4') | .//title[false()] | //following-sibling::text()[last()][true()]/. | descendant-or-self::title/descendant::text()//@issue[. = 'Ann'])[5]))	|3|8|0|\n
+library.xml	N	-7.	-7
+library.xml	S	'b1'	b1
+library.xml	S	starts-with(string(/following::text()[position() >= last()]/preceding-sibling::shelf), string(/child::processing-instruction('trailer')/@label))	true
+library.xml	S	count(id('s2'))	1
+library.xml	S	concat(name((id('s2'))[1]), '|', count((id('s2'))[1]/ancestor-or-self::node()), '|', count((id('s2'))[1]/preceding-sibling::node()), '|', count((id('s2'))[1]/following-sibling::node()), '|', string((id('s2'))[1]))	shelf|3|3|5|\n    Delta\n    Epsilonb1 b3\n    ZetaAnnEveFay\n  
+library.xml	N	7.	7
+library.xml	S	translate('s2', 'pnA', 'X')	s2
+library.xml	S	(//preceding::library/ancestor-or-self::magazine/n//@floor >= //self::magazine or true())	true
+library.xml	S	count(/ancestor::text()/preceding-sibling::node()/self::author[position() >= 1] | id('s2'))	1
+library.xml	S	concat(name((/ancestor::text()/preceding-sibling::node()/self::author[position() >= 1] | id('s2'))[1]), '|', count((/ancestor::text()/preceding-sibling::node()/self::author[position() >= 1] | id('s2'))[1]/ancestor-or-self::node()), '|', count((/ancestor::text()/preceding-sibling::node()/self::author[position() >= 1] | id('s2'))[1]/preceding-sibling::node()), '|', count((/ancestor::text()/preceding-sibling::node()/self::author[position() >= 1] | id('s2'))[1]/following-sibling::node()), '|', string((/ancestor::text()/preceding-sibling::node()/self::author[position() >= 1] | id('s2'))[1]))	shelf|3|3|5|\n    Delta\n    Epsilonb1 b3\n    ZetaAnnEveFay\n  
+library.xml	N	number(preceding::counts[/descendant::book/child::counts[false()]//child::magazine][2]/following::magazine)	NaN
+library.xml	S	'7'	7
+library.xml	S	normalize-space('12.50') = ''	false
+library.xml	S	count(/magazine[contains('12.50', '12.50')]/parent::*/ancestor::comment()[(false() or true())]/@floor)	0
+library.xml	N	0	0
+library.xml	S	normalize-space(substring-before('Ann', string(preceding-sibling::magazine[true()][position() < 2]//shelf)))	
+library.xml	S	(true() or false())	true
+library.xml	S	count(/ancestor-or-self::*/preceding-sibling::text()/@floor)	0
+library.xml	N	--3	3
+library.xml	S	name(//counts)	counts
+library.xml	S	'e' != substring('A', 100, 2.5)	true
+library.xml	S	count((//ancestor-or-self::*[1][last() - 1])[last() - 1] | /magazine/preceding-sibling::processing-instruction('note') | (/following::text()[true()][//library/magazine[/n[false()]/..//child::library[false()][position() > 2]//@year[. = 'b1']]]/@code)[1] | /./library/n | /child::text()[position() = 1])	0
+library.xml	N	(sum(/self::magazine[/following::title[child::shelf][position() <= last()]/following-sibling::*[1]] | //./note) + (number('') - -1))	NaN
+library.xml	S	string(child::comment()[last() - 1] | //preceding-sibling::author[true()]/text()[1][false()]/@* | preceding::*//@*)	
+library.xml	S	/preceding::book[true()]/following-sibling::shelf[1]//@floor	
+library.xml	S	count(self::book[(false() and descendant-or-self::title//ancestor-or-self::book[false()])])	0
+library.xml	N	number(/child::text()[2][true()]/child::library/descendant::counts)	NaN
+library.xml	S	namespace-uri((/n/.)/preceding::book[true()]/@*)	
+library.xml	S	3 <= 100	true
+library.xml	S	count(magazine//./@floor)	0
+library.xml	N	round((100 - 3))	97
+library.xml	S	string(floor(1))	1
+library.xml	S	lang('EN')	false
+library.xml	S	count(((/self::library)/*/ancestor-or-self::n//ancestor-or-self::author)[1])	0
+library.xml	N	count(following::n/@year)	0
+library.xml	S	' 4 '	 4 
+library.xml	S	starts-with('Alpha', 'A')	true
+library.xml	S	count(/child::n)	0
+library.xml	N	sum(//*[(parent::book/child::node()[descendant::node()[position() != last() - 1]][3] and following::comment()[position() <= 2]/comment()[last()]//@*)]/child::node()[//child::n[//preceding-sibling::n//node()] = /n[true()]//self::comment()])	0
+library.xml	S	' 4 '	 4 
+library.xml	S	7. < number('A')	false
+library.xml	S	count(//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())	66
+library.xml	S	concat(name((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[1]), '|', count((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[1]/ancestor-or-self::node()), '|', count((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[1]/preceding-sibling::node()), '|', count((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[1]/following-sibling::node()), '|', string((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[1]))	|1|0|0|\n  \n    AlphaAnnBob\n    BetaCy\n    \n    GammaDee\n  \n  \n    Delta\n    Epsilonb1 b3\n    ZetaAnnEveFay\n  \n  \n  12.5 4 -0\n
+library.xml	S	concat(name((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[2]), '|', count((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[2]/ancestor-or-self::node()), '|', count((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[2]/preceding-sibling::node()), '|', count((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[2]/following-sibling::node()), '|', string((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[2]))	|2|0|2| the catalogue 
+library.xml	S	concat(name((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[3]), '|', count((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[3]/ancestor-or-self::node()), '|', count((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[3]/preceding-sibling::node()), '|', count((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[3]/following-sibling::node()), '|', string((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[3]))	library|2|1|1|\n  \n    AlphaAnnBob\n    BetaCy\n    \n    GammaDee\n  \n  \n    Delta\n    Epsilonb1 b3\n    ZetaAnnEveFay\n  \n  \n  12.5 4 -0\n
+library.xml	S	concat(name((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[66]), '|', count((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[66]/ancestor-or-self::node()), '|', count((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[66]/preceding-sibling::node()), '|', count((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[66]/following-sibling::node()), '|', string((//..//. | (/preceding-sibling::node())[string-length(.) > 1] | /./ancestor::text())[66]))	trailer|2|2|0|done
+library.xml	N	1	1
+library.xml	S	string(/*[true()][/note] | following::title[position() = 2]/preceding::*[2][3]//@year)	
+library.xml	S	counts <= .75	false
+library.xml	S	count(following::note/child::*/ancestor-or-self::comment() | .//following-sibling::n[false()])	0
+library.xml	N	sum(/parent::node()[false()])	0
+library.xml	S	'Alpha'	Alpha
+library.xml	S	'Alpha' != '1999'	true
+library.xml	S	count(/descendant::*[position() >= last()]//@code)	0
+library.xml	N	ceiling(sum(//ancestor-or-self::library[false()]))	0
+library.xml	S	string(/counts//@year | /library[last()][last() - 1]//@price)	
+library.xml	S	sum(//*[3]/parent::*[/child::*]/preceding-sibling::magazine[true()][position() <= last()]) < sum(/ancestor::note//node()[false()]//author[false()]) >= /following::counts/@issue	true
+library.xml	S	count((/./node()[7. > 1][(preceding-sibling::*[true()][true()] and //book[position() <= 2]//.)])[position() >= last()])	1
+library.xml	S	concat(name(((/./node()[7. > 1][(preceding-sibling::*[true()][true()] and //book[position() <= 2]//.)])[position() >= last()])[1]), '|', count(((/./node()[7. > 1][(preceding-sibling::*[true()][true()] and //book[position() <= 2]//.)])[position() >= last()])[1]/ancestor-or-self::node()), '|', count(((/./node()[7. > 1][(preceding-sibling::*[true()][true()] and //book[position() <= 2]//.)])[position() >= last()])[1]/preceding-sibling::node()), '|', count(((/./node()[7. > 1][(preceding-sibling::*[true()][true()] and //book[position() <= 2]//.)])[position() >= last()])[1]/following-sibling::node()), '|', string(((/./node()[7. > 1][(preceding-sibling::*[true()][true()] and //book[position() <= 2]//.)])[position() >= last()])[1]))	trailer|2|2|0|done
+library.xml	N	((sum(/ancestor::processing-instruction('note')[2]/*) mod ceiling(1)) mod 3)	0
+library.xml	S	string(//following-sibling::node())	\n  \n    AlphaAnnBob\n    BetaCy\n    \n    GammaDee\n  \n  \n    Delta\n    Epsilonb1 b3\n    ZetaAnnEveFay\n  \n  \n  12.5 4 -0\n
+library.xml	S	/descendant::text() | //shelf//child::comment()/following::processing-instruction('trailer')[position() != last() - 1]/@issue <= .75 <= 2.5	true
+library.xml	S	count(/magazine[position() > last()][true()]/book/following::*[true()] | author[position() >= last() - 1] | /../node()/*[position() <= 2])	0
+library.xml	N	((7. + 7.) div 1)	14
+library.xml	S	string(//child::magazine[2])	
+library.xml	S	//following-sibling::shelf != string(1)	true
+library.xml	S	count(id(''))	0
+library.xml	N	(.75 * 7.)	5.25
+library.xml	S	substring-after(name(following::counts[position() > last()][2]/note[2][true()]), namespace-uri(/preceding::note))	
+library.xml	S	(2.5 + .75) != (7. mod 0)	true
+library.xml	S	count((/node())[1])	1
+library.xml	S	concat(name(((/node())[1])[1]), '|', count(((/node())[1])[1]/ancestor-or-self::node()), '|', count(((/node())[1])[1]/preceding-sibling::node()), '|', count(((/node())[1])[1]/following-sibling::node()), '|', string(((/node())[1])[1]))	|2|0|2| the catalogue 
+library.xml	N	number('e')	NaN
+library.xml	S	substring(string(/following::author/ancestor::processing-instruction('note')//@issue), -0.5, sum(*/child::book))	
+library.xml	S	//title > (id('s2'))[not(. = '')]	false
+library.xml	S	count(/shelf[position() > 1][((true() or node()[last()][position() > 2]) or false() != //child::note[false()]/self::shelf)])	0
+library.xml	N	-1.5	-1.5
+library.xml	S	substring-before(normalize-space('Alpha'), string(2))	
+library.xml	S	self::text()//node() != 3	false
+library.xml	S	count(/descendant::library[lang('fr')])	0
+library.xml	N	((sum(//following::text()[false()][position() > last() - 1]/@floor[not(. = '')]) mod (0.25 + .75)) - -number(preceding::author[last() - 1][false()]))	NaN
+library.xml	S	substring('', 1, -1.5)	
+library.xml	S	(lang('fr') or 's2' = concat('', 'Ann'))	false
+library.xml	S	count(/descendant::library/./author)	0
+library.xml	N	((0 div 3) - number(//n/magazine[position() != 1]))	NaN
+library.xml	S	'Alpha'	Alpha
+library.xml	S	concat(' 4 ', 'A') != normalize-space('12.50')	true
+library.xml	S	count(/preceding::*//preceding::comment())	0
+library.xml	N	count(/ancestor-or-self::text()[2]//note[//processing-instruction()]/node())	0
+library.xml	S	string(string-length('b1'))	2
+library.xml	S	/magazine//@code	
+library.xml	S	count((//author/following-sibling::text()[true()])[not(. = '')])	0
+library.xml	N	.75	0.75
+library.xml	S	'Ann'	Ann
+library.xml	S	number(//self::processing-instruction('note')[last()][false()]/following::*[3]//@year[. = '1999']) = number(//parent::*)	false
+library.xml	S	count(//descendant::note[position() = 1]/.)	1
+library.xml	S	concat(name((//descendant::note[position() = 1]/.)[1]), '|', count((//descendant::note[position() = 1]/.)[1]/ancestor-or-self::node()), '|', count((//descendant::note[position() = 1]/.)[1]/preceding-sibling::node()), '|', count((//descendant::note[position() = 1]/.)[1]/following-sibling::node()), '|', string((//descendant::note[position() = 1]/.)[1]))	note|5|1|0|b1 b3
+library.xml	N	1	1
+library.xml	S	string(//preceding::text()[false()][last()])	
+library.xml	S	true()	true
+library.xml	S	count(/self::library[false()]/descendant::text()[3] | /child::shelf)	0
+library.xml	N	((0 div 100) - number(/child::title[true()]//child::note/.))	NaN
+library.xml	S	string(//parent::*/magazine[2] | /child::magazine/preceding::text()[position() != 1])	
+library.xml	S	100 > 1	true
+library.xml	S	count(/self::magazine//following::library[starts-with('', 's2')]/child::*[3][/self::book/child::text() = /ancestor-or-self::library[true()][position() != last() - 1]/following-sibling::title[position() <= 1]/@year])	0
+library.xml	N	(round(7.) div sum(/preceding::n[1]//@code))	Infinity
+library.xml	S	's2'	s2
+library.xml	S	-1.5 < .75	true
+library.xml	S	count(((/descendant-or-self::*/child::node())[. = ' 4 '])[. > 2])	2
+library.xml	S	concat(name((((/descendant-or-self::*/child::node())[. = ' 4 '])[. > 2])[1]), '|', count((((/descendant-or-self::*/child::node())[. = ' 4 '])[. > 2])[1]/ancestor-or-self::node()), '|', count((((/descendant-or-self::*/child::node())[. = ' 4 '])[. > 2])[1]/preceding-sibling::node()), '|', count((((/descendant-or-self::*/child::node())[. = ' 4 '])[. > 2])[1]/following-sibling::node()), '|', string((((/descendant-or-self::*/child::node())[. = ' 4 '])[. > 2])[1]))	n|4|2|1| 4 
+library.xml	S	concat(name((((/descendant-or-self::*/child::node())[. = ' 4 '])[. > 2])[2]), '|', count((((/descendant-or-self::*/child::node())[. = ' 4 '])[. > 2])[2]/ancestor-or-self::node()), '|', count((((/descendant-or-self::*/child::node())[. = ' 4 '])[. > 2])[2]/preceding-sibling::node()), '|', count((((/descendant-or-self::*/child::node())[. = ' 4 '])[. > 2])[2]/following-sibling::node()), '|', string((((/descendant-or-self::*/child::node())[. = ' 4 '])[. > 2])[2]))	|5|0|0| 4 
+library.xml	N	1	1
+library.xml	S	namespace-uri((/ancestor::*)[last()])	
+library.xml	S	100 != /child::text()[child::node()[false()][true()]//parent::text()[2][position() != 1]//@code][1]/ancestor::text()//@floor	false
+library.xml	S	count(((/../following::note[last() - 1][false()])/counts[position() <= 1][true()]/author[true()][/preceding::*/node()[position() <= 1][last() - 1]/*]/ancestor::n[true()][false()])[1])	0
+library.xml	N	sum((/./comment())[string-length(.) > 1])	NaN
+library.xml	S	concat('Alpha', '')	Alpha
+library.xml	S	contains('1999', 'Alpha')	false
+library.xml	S	count(//processing-instruction('note')/following-sibling::node())	0
+library.xml	N	(7. div 0)	Infinity
+library.xml	S	substring-before(string(/n/book | preceding::processing-instruction('note')/following::book), string(string-length('b1')))	
+library.xml	S	true()	true
+library.xml	S	count(/child::shelf[position() != last()][lang('en')]/preceding-sibling::processing-instruction('trailer'))	0
+library.xml	N	(sum((*/parent::processing-instruction('trailer')[3]/*[true()][last() - 1])[string-length(.) > 1]) + 100)	100
+library.xml	S	translate(concat('7', 'e'), 'e1', 'X')	7X
+library.xml	S	'Ann' != ''	true
+library.xml	S	count(((/self::n[false()]/magazine[true()]//counts)[. > 2])[position() >= last() - 1])	0
+library.xml	N	0.5	0.5
+library.xml	S	substring-after(string(counts[false()]/parent::*/following-sibling::shelf[true()][false()]//@floor[position() > 2]), translate(' 4 ', 'pnA', 'xyz'))	
+library.xml	S	lang('EN')	false
+library.xml	S	count(/parent::author)	0
+library.xml	N	(number(' 4 ') + 1)	5
+library.xml	S	substring-before('', 'Ann')	
+library.xml	S	true()	true
+library.xml	S	count(//magazine[false()]/self::counts/following::node())	0
+library.xml	N	sum(/.//n[2]/@* | /descendant-or-self::*[last()][position() <= 1]/self::processing-instruction('trailer')[/note][position() != last()])	0
+library.xml	S	string(count(//node()[2]))	10
+library.xml	S	(true() or /ancestor::text()[true()]//@floor[. = ' 4 '])	true
+library.xml	S	count(id('b1 b3'))	2
+library.xml	S	concat(name((id('b1 b3'))[1]), '|', count((id('b1 b3'))[1]/ancestor-or-self::node()), '|', count((id('b1 b3'))[1]/preceding-sibling::node()), '|', count((id('b1 b3'))[1]/following-sibling::node()), '|', string((id('b1 b3'))[1]))	book|4|1|7|AlphaAnnBob
+library.xml	S	concat(name((id('b1 b3'))[2]), '|', count((id('b1 b3'))[2]/ancestor-or-self::node()), '|', count((id('b1 b3'))[2]/preceding-sibling::node()), '|', count((id('b1 b3'))[2]/following-sibling::node()), '|', string((id('b1 b3'))[2]))	book|4|7|1|GammaDee
+library.xml	N	ceiling((-1.5 + (3 + 0.5)))	2
+library.xml	S	'Alpha'	Alpha
+library.xml	S	lang('EN')	false
+library.xml	S	count(/processing-instruction())	1
+library.xml	S	concat(name((/processing-instruction())[1]), '|', count((/processing-instruction())[1]/ancestor-or-self::node()), '|', count((/processing-instruction())[1]/preceding-sibling::node()), '|', count((/processing-instruction())[1]/following-sibling::node()), '|', string((/processing-instruction())[1]))	trailer|2|2|0|done
+library.xml	N	(0.5 mod .75)	0.5
+library.xml	S	normalize-space(substring('1999', 1))	1999
+library.xml	S	true()	true
+library.xml	S	count(counts//following-sibling::book[false()])	0
+library.xml	N	1	1
+library.xml	S	substring('12.50', 100)	
+library.xml	S	starts-with(string(/comment()/magazine[false()][false()]), translate('12.50', 'abc', ''))	false
+library.xml	S	count(((../..)[false()])/author[1][1]/..//@floor | (//ancestor::n[true()]/node()[position() != last()][position() > last()])/*/.//@floor)	0
+library.xml	N	sum(/n[position() <= 2])	0
+library.xml	S	concat(string(floor(3)), substring-before(concat('Alpha', 'b1'), 'Ann'))	3
+library.xml	S	(*/self::author/child::* > 'A' or '1999' != '')	true
+library.xml	S	count(//child::shelf[(.75 + .75) > sum(/counts/following-sibling::node()[1])]//parent::text()[position() > last() - 1]//library)	0
+library.xml	N	((2.5 mod 100) - sum(//descendant::n[/ancestor-or-self::title/descendant-or-self::*/ancestor-or-self::library[/parent::library//preceding::n]//@floor]))	2.5
+library.xml	S	normalize-space('Ann')	Ann
+library.xml	S	/preceding-sibling::author[(/preceding::book or false())][(true() or true())] > ((1 mod 100) + sum(/self::author))	false
+library.xml	S	count((/self::text()[starts-with('e', 'b1')]//@issue)[last()])	0
+library.xml	N	number(id('b5 b4 b4'))	NaN
+library.xml	S	string((/descendant-or-self::shelf)/descendant-or-self::*[/comment()]/@code)	b1
+library.xml	S	' 4 ' = '12.50' >= /../text()[position() <= 2][false()]	false
+library.xml	S	count((/.//self::title)[not(. = '')])	6
+library.xml	S	concat(name(((/.//self::title)[not(. = '')])[1]), '|', count(((/.//self::title)[not(. = '')])[1]/ancestor-or-self::node()), '|', count(((/.//self::title)[not(. = '')])[1]/preceding-sibling::node()), '|', count(((/.//self::title)[not(. = '')])[1]/following-sibling::node()), '|', string(((/.//self::title)[not(. = '')])[1]))	title|5|0|2|Alpha
+library.xml	S	concat(name(((/.//self::title)[not(. = '')])[2]), '|', count(((/.//self::title)[not(. = '')])[2]/ancestor-or-self::node()), '|', count(((/.//self::title)[not(. = '')])[2]/preceding-sibling::node()), '|', count(((/.//self::title)[not(. = '')])[2]/following-sibling::node()), '|', string(((/.//self::title)[not(. = '')])[2]))	title|5|0|2|Beta
+library.xml	S	concat(name(((/.//self::title)[not(. = '')])[3]), '|', count(((/.//self::title)[not(. = '')])[3]/ancestor-or-self::node()), '|', count(((/.//self::title)[not(. = '')])[3]/preceding-sibling::node()), '|', count(((/.//self::title)[not(. = '')])[3]/following-sibling::node()), '|', string(((/.//self::title)[not(. = '')])[3]))	title|5|0|1|Gamma
+library.xml	S	concat(name(((/.//self::title)[not(. = '')])[6]), '|', count(((/.//self::title)[not(. = '')])[6]/ancestor-or-self::node()), '|', count(((/.//self::title)[not(. = '')])[6]/preceding-sibling::node()), '|', count(((/.//self::title)[not(. = '')])[6]/following-sibling::node()), '|', string(((/.//self::title)[not(. = '')])[6]))	title|5|0|3|Zeta
+library.xml	N	ceiling(-1.5)	-1
+library.xml	S	normalize-space('1999')	1999
+library.xml	S	boolean(//ancestor::magazine[last()]/parent::counts/preceding::*)	false
+library.xml	S	count(id('b5 b4 b4') | (/child::magazine[false()] | //child::node()/node()[last()])/descendant::title[true()][true()])	2
+library.xml	S	concat(name((id('b5 b4 b4') | (/child::magazine[false()] | //child::node()/node()[last()])/descendant::title[true()][true()])[1]), '|', count((id('b5 b4 b4') | (/child::magazine[false()] | //child::node()/node()[last()])/descendant::title[true()][true()])[1]/ancestor-or-self::node()), '|', count((id('b5 b4 b4') | (/child::magazine[false()] | //child::node()/node()[last()])/descendant::title[true()][true()])[1]/preceding-sibling::node()), '|', count((id('b5 b4 b4') | (/child::magazine[false()] | //child::node()/node()[last()])/descendant::title[true()][true()])[1]/following-sibling::node()), '|', string((id('b5 b4 b4') | (/child::magazine[false()] | //child::node()/node()[last()])/descendant::title[true()][true()])[1]))	book|4|1|5|Delta
+library.xml	S	concat(name((id('b5 b4 b4') | (/child::magazine[false()] | //child::node()/node()[last()])/descendant::title[true()][true()])[2]), '|', count((id('b5 b4 b4') | (/child::magazine[false()] | //child::node()/node()[last()])/descendant::title[true()][true()])[2]/ancestor-or-self::node()), '|', count((id('b5 b4 b4') | (/child::magazine[false()] | //child::node()/node()[last()])/descendant::title[true()][true()])[2]/preceding-sibling::node()), '|', count((id('b5 b4 b4') | (/child::magazine[false()] | //child::node()/node()[last()])/descendant::title[true()][true()])[2]/following-sibling::node()), '|', string((id('b5 b4 b4') | (/child::magazine[false()] | //child::node()/node()[last()])/descendant::title[true()][true()])[2]))	book|4|5|1|ZetaAnnEveFay
+library.xml	N	((0 - .75) - (0 mod 1))	-0.75
+library.xml	S	'Alpha'	Alpha
+library.xml	S	/processing-instruction('trailer')/*[false()]/@year <= /text()	false
+library.xml	S	count(/self::library[last() - 1]/.)	0
+library.xml	N	((sum(/following-sibling::shelf[position() < last()]/descendant::library[/.]//shelf[false()]) + (.75 * 0.25)) - 2.5)	-2.3125
+library.xml	S	substring(substring('b1', -1.5, 1), (-1.5 mod 2.5))	
+library.xml	S	false() <= /book[1][false()]//counts[true()]//*[false()][position() <= last() - 1]/@*	true
+library.xml	S	count((following-sibling::magazine[true()][position() <= last() - 1])[not(. = '')])	0
+library.xml	N	count(/preceding-sibling::library[last()][//child::node()[position() = 2]]//child::n/@floor)	0
+library.xml	S	normalize-space(substring-before('7', ''))	
+library.xml	S	boolean(*[-1.5 < 100][position() > last()]//descendant::n[2])	false
+library.xml	S	count(preceding-sibling::node()[3]/self::node()/self::text()[true()] | /*[true()])	1
+library.xml	S	concat(name((preceding-sibling::node()[3]/self::node()/self::text()[true()] | /*[true()])[1]), '|', count((preceding-sibling::node()[3]/self::node()/self::text()[true()] | /*[true()])[1]/ancestor-or-self::node()), '|', count((preceding-sibling::node()[3]/self::node()/self::text()[true()] | /*[true()])[1]/preceding-sibling::node()), '|', count((preceding-sibling::node()[3]/self::node()/self::text()[true()] | /*[true()])[1]/following-sibling::node()), '|', string((preceding-sibling::node()[3]/self::node()/self::text()[true()] | /*[true()])[1]))	library|2|1|1|\n  \n    AlphaAnnBob\n    BetaCy\n    \n    GammaDee\n  \n  \n    Delta\n    Epsilonb1 b3\n    ZetaAnnEveFay\n  \n  \n  12.5 4 -0\n
+library.xml	N	3	3
+library.xml	S	string(3)	3
+library.xml	S	starts-with('Alpha', '7')	false
+names.xml	S	count(((/descendant-or-self::*[position() != 1]/part[3][true()])[not(. = '')])[. > 2])	0
+names.xml	N	2	2
+names.xml	S	translate('urn:a', 'abc', 'X')	urn:X
+names.xml	S	/node()[//../descendant-or-self::part != /following::d:root[position() != 2][2]/.//@id] < string-length('urn:a')	false
+names.xml	S	count(//child::d:*[position() = last()]/ancestor::a:item[true()]//./@b:flag | /d:item[position() < 2]/node()[true()])	0
+names.xml	N	((3 + 1) mod (3 div .75))	0
+names.xml	S	'1'	1
+names.xml	S	-0.5 <= 3	true
+names.xml	S	count((ancestor::b:*)[last()])	0
+names.xml	N	number(/preceding-sibling::a:part/../a:*//@* | /parent::a:*[parent::d:em//@a:*][//descendant::a:*[position() = 1][2]/following-sibling::d:entry]/text()[last()][ancestor::*/ancestor::*]/child::d:em[position() < 1])	NaN
+names.xml	S	substring-before('1', 'e2')	
+names.xml	S	/node()[position() != last() - 1][last() - 1]/b:part/@id >= 100	false
+names.xml	S	count(/child::item[3]/text()[false()] | ancestor::text()//..//@b:flag)	0
+names.xml	N	(sum(/preceding-sibling::part) + -1)	-1
+names.xml	S	'1'	1
+names.xml	S	//descendant-or-self::node()[false()]/descendant-or-self::*[position() <= last()] < /text()/part[false()]/following-sibling::*	false
+names.xml	S	count(//node()/following-sibling::b:*[2]/.)	0
+names.xml	N	floor(0)	0
+names.xml	S	string(/preceding::b:part)	
+names.xml	S	(/ancestor-or-self::node()/ancestor::d:entry[position() != 1][3]/@* | following-sibling::text()[true()]//. = /descendant-or-self::d:item[last()][position() != last() - 1]//child::d:em[//d:*/comment()[position() = last() - 1][false()]/child::node()[false()]] or (contains('two', 'urn:a') or '' = '1'))	false
+names.xml	S	count(/../d:*)	0
+names.xml	N	0.25	0.25
+names.xml	S	'one'	one
+names.xml	S	false()	false
+names.xml	S	count(/d:root)	1
+names.xml	S	concat(name((/d:root)[1]), '|', count((/d:root)[1]/ancestor-or-self::node()), '|', count((/d:root)[1]/preceding-sibling::node()), '|', count((/d:root)[1]/following-sibling::node()), '|', string((/d:root)[1]))	root|2|0|0|\n  onep1p2\n  p3two\n  p4three\n  e1e2e3\n  mixed text tail\n
+names.xml	N	number(/..//ancestor-or-self::*/child::comment()[true()])	NaN
+names.xml	S	'p1'	p1
+names.xml	S	'urn:a' != 'two'	true
+names.xml	S	count((/.)[not(. = '')])	1
+names.xml	S	concat(name(((/.)[not(. = '')])[1]), '|', count(((/.)[not(. = '')])[1]/ancestor-or-self::node()), '|', count(((/.)[not(. = '')])[1]/preceding-sibling::node()), '|', count(((/.)[not(. = '')])[1]/following-sibling::node()), '|', string(((/.)[not(. = '')])[1]))	|1|0|0|\n  onep1p2\n  p3two\n  p4three\n  e1e2e3\n  mixed text tail\n
+names.xml	N	-0.25	-0.25
+names.xml	S	string(/preceding-sibling::d:em/ancestor-or-self::a:item)	
+names.xml	S	string(0) = ../preceding::b:list/descendant-or-self::d:root[/parent::b:list[true()]//descendant::comment()[true()]/@id][position() < last()]	false
+names.xml	S	count((/ancestor-or-self::d:entry//preceding::b:list[position() = 2])/descendant-or-self::processing-instruction()//child::a:*[false()])	0
+names.xml	N	(sum(/following::comment()[last()]) div sum(/preceding-sibling::d:entry[false()] | //following-sibling::comment()[false()]/descendant-or-self::*[last() - 1]))	NaN
+names.xml	S	substring('1', 1)	1
+names.xml	S	/following::text()[false()]/following::b:list[true()] = boolean(3)	false
+names.xml	S	count(//b:list/child::part[true()][position() >= 1] | /child::d:root[position() < last() - 1] | /preceding::comment())	0
+names.xml	N	number(//node()[position() < last()]//@n)	1
+names.xml	S	string((/./following::b:entry/descendant::b:list)[1])	
+names.xml	S	1 != sum(/ancestor-or-self::d:em/child::a:item[position() = last() - 1])	true
+names.xml	S	count((/following-sibling::a:*[last() - 1]/child::a:part/processing-instruction())[not(. = '')] | /preceding-sibling::part)	0
+names.xml	N	7.	7
+names.xml	S	string(string-length('x'))	1
+names.xml	S	not(normalize-space('p1'))	false
+names.xml	S	count(((.)/ancestor-or-self::item//preceding::item)/descendant-or-self::d:item/d:root[/descendant-or-self::*[3][2]/ancestor-or-self::*[/ancestor-or-self::*]/d:entry[/b:*[2]/ancestor::part[/../child::node()]/node()[true()]//@n]][1])	0
+names.xml	N	number(./d:*[(true() or false())][position() >= last()])	NaN
+names.xml	S	substring-before(string(/following-sibling::part/d:root[/..]), translate(substring('x', -1.5, 0.5), 'e1', ''))	
+names.xml	S	(contains('', '') and contains('1', 'urn:a'))	false
+names.xml	S	count(/child::node())	1
+names.xml	S	concat(name((/child::node())[1]), '|', count((/child::node())[1]/ancestor-or-self::node()), '|', count((/child::node())[1]/preceding-sibling::node()), '|', count((/child::node())[1]/following-sibling::node()), '|', string((/child::node())[1]))	root|2|0|0|\n  onep1p2\n  p3two\n  p4three\n  e1e2e3\n  mixed text tail\n
+names.xml	N	0.25	0.25
+names.xml	S	''	
+names.xml	S	/ancestor-or-self::b:list[position() < last()]/@b:flag < 7. > /ancestor-or-self::b:entry[*/text()[/descendant-or-self::text()][last()]]//preceding-sibling::processing-instruction()	false
+names.xml	S	count((/child::part[3][/preceding::d:em[position() > last()][/d:part]/@*]//d:part/parent::text())[1] | /./ancestor::b:list[3][true()]/d:em)	0
+names.xml	N	7.	7
+names.xml	S	local-name(/a2:part)	
+names.xml	S	.75 < 2.5	true
+names.xml	S	count(//descendant-or-self::b:list[100 <= 0.25]//child::*//@n)	0
+names.xml	N	number(d:item//child::a:part[position() > 1][3] | //preceding::d:*[last()]/preceding-sibling::text())	NaN
+names.xml	S	substring-before('urn:a', 'e2')	
+names.xml	S	('one' = 'e2' or 'e2' != /a2:part[comment()]//following-sibling::node()[false()][false()]/ancestor-or-self::*)	false
+names.xml	S	count(/following::node()['1' = //ancestor-or-self::a:part/..][lang('en')]/b:*)	0
+names.xml	N	10	10
+names.xml	S	'x'	x
+names.xml	S	0 != //following-sibling::d:entry/ancestor::d:*[position() >= 2]/@b:flag	false
+names.xml	S	count(((//d:part[position() >= last() - 1]/self::d:item)/.)/d:root[3])	0
+names.xml	N	1	1
+names.xml	S	concat(string(/child::a:part[position() <= last()]), 'one')	one
+names.xml	S	(//parent::node())/descendant-or-self::item[true()][last()] != /b:list//parent::d:entry[1][last() - 1]	false
+names.xml	S	count(.)	1
+names.xml	S	concat(name((.)[1]), '|', count((.)[1]/ancestor-or-self::node()), '|', count((.)[1]/preceding-sibling::node()), '|', count((.)[1]/following-sibling::node()), '|', string((.)[1]))	|1|0|0|\n  onep1p2\n  p3two\n  p4three\n  e1e2e3\n  mixed text tail\n
+names.xml	N	sum(/descendant-or-self::d:part[3] | /d:entry[position() <= last()][/child::a:item[position() != last()]/text()[//*[1][position() != 1]]])	0
+names.xml	S	concat('e2', 'two')	e2two
+names.xml	S	boolean((number('urn:a') mod 10))	false
+names.xml	S	count(/child::text()/text()[position() = 1][false()])	0
+names.xml	N	sum((//descendant-or-self::d:root/descendant-or-self::comment())[. = 'two'])	0
+names.xml	S	substring(substring(normalize-space('1'), (0.5 div 100), sum(/child::d:root[false()][last()]//@a:*)), sum((comment()/following::*/a2:part[false()])/parent::node()[position() = 1]/self::d:root/preceding::b:part[/b:list//ancestor::a:item[2][//node()//descendant::d:entry]]))	
+names.xml	S	//following-sibling::comment()/../@a:* != 0	false
+names.xml	S	count((/descendant-or-self::b:part/descendant-or-self::node()[position() = last() - 1][//following::a:item/ancestor-or-self::d:item//ancestor-or-self::*[false()]]/@a:*[2])[string-length(.) > 1] | (following::*/@id)[. > 2])	0
+names.xml	N	sum((/item)[. > 2])	0
+names.xml	S	string(/child::*/following-sibling::*[false()])	
+names.xml	S	starts-with(concat('e2', 'urn:a'), 'urn:a')	false
+names.xml	S	count(((/b:*[last()])/text()/descendant::text()[3]//child::item)[. = 'p1'])	0
+names.xml	N	(-1.5 * (7. div -1.5))	7
+names.xml	S	concat('p1', '')	p1
+names.xml	S	string(/.//parent::item[false()]//..) = 'urn:a'	false
+names.xml	S	count((//following-sibling::text()[/child::b:list//@a:kind[string-length(.) > 1]][position() = 2]//a2:part[2][3])/following::d:item)	0
+names.xml	N	number(translate('1', 'e1', 'X'))	NaN
+names.xml	S	''	
+names.xml	S	/descendant-or-self::text()//@n | //ancestor-or-self::a2:part = /*	false
+names.xml	S	count((/following-sibling::text()[1]//descendant::d:item/ancestor-or-self::processing-instruction() | //ancestor-or-self::b:*[1][../child::processing-instruction()/child::b:*[position() >= 2]]/descendant-or-self::a:part[2])[position() > last() - 1])	0
+names.xml	N	floor(round(3))	3
+names.xml	S	concat('p1', string(/descendant::text()/@a:*))	p1
+names.xml	S	'1' != 'x'	true
+names.xml	S	count((/self::a2:part[position() != 1]/following::text()[/preceding-sibling::part//ancestor::item/@n[last() - 1]][false()]/ancestor::item)[1])	0
+names.xml	N	floor(0.5)	0
+names.xml	S	substring-before(string(.), string(/following-sibling::d:entry[position() <= last()]/descendant::b:*[/text()][/./self::text()]))	
+names.xml	S	string(10) != 'one'	true
+names.xml	S	count(/child::text()[false()][2])	0
+names.xml	N	.75	0.75
+names.xml	S	substring('two', number(string(//preceding::node()/ancestor-or-self::*[/preceding-sibling::a:part[false()][/self::part[last()]/descendant-or-self::*/./@a:kind]/d:root/@*[. > 2]]/b:*//@a:*)), number(/descendant::processing-instruction()[/descendant::b:part[false()]/.//text()//@a:kind][true()]/.. | //child::b:entry))	
+names.xml	S	3 > number((d:*)/part[position() >= last() - 1][position() >= last() - 1]/./@kind)	false
+names.xml	S	count(/d:entry)	0
+names.xml	N	(sum(//preceding::d:root/child::text()[last()]/@n) * number(/a:part))	NaN
+names.xml	S	string(count(/ancestor::d:*[position() > 1][true()]//a:part[false()][//*]//@b:flag))	0
+names.xml	S	sum(/ancestor::text()[last()]/preceding::b:entry) >= (1 - 0.5)	false
+names.xml	S	count(/following-sibling::b:*//child::text() | /descendant-or-self::text()[true()]/ancestor-or-self::*[3])	1
+names.xml	S	concat(name((/following-sibling::b:*//child::text() | /descendant-or-self::text()[true()]/ancestor-or-self::*[3])[1]), '|', count((/following-sibling::b:*//child::text() | /descendant-or-self::text()[true()]/ancestor-or-self::*[3])[1]/ancestor-or-self::node()), '|', count((/following-sibling::b:*//child::text() | /descendant-or-self::text()[true()]/ancestor-or-self::*[3])[1]/preceding-sibling::node()), '|', count((/following-sibling::b:*//child::text() | /descendant-or-self::text()[true()]/ancestor-or-self::*[3])[1]/following-sibling::node()), '|', string((/following-sibling::b:*//child::text() | /descendant-or-self::text()[true()]/ancestor-or-self::*[3])[1]))	root|2|0|0|\n  onep1p2\n  p3two\n  p4three\n  e1e2e3\n  mixed text tail\n
+names.xml	N	(-1 * floor(100))	-100
+names.xml	S	''	
+names.xml	S	(true() and contains(string(/..), 'p1'))	false
+names.xml	S	count(b:*/@*)	0
+names.xml	N	0.5	0.5
+names.xml	S	string((d:*[true()]/self::*[position() >= last() - 1])[not(. = '')])	\n  onep1p2\n  p3two\n  p4three\n  e1e2e3\n  mixed text tail\n
+names.xml	S	//parent::text()[/child::text()[position() >= last() - 1] >= 100] != contains(string(//following-sibling::a:part), '')	true
+names.xml	S	count((text()/*[2][2]//a:*)[. > 2])	0
+names.xml	N	(-1.5 * 3)	-4.5
+names.xml	S	'two'	two
+names.xml	S	('two' != 'one' and 0.25 != 100)	true
+names.xml	S	count(preceding::node()//../d:item[position() > last()])	0
+names.xml	N	(number('') * number(node()/following::text()//node()[last()]))	NaN
+names.xml	S	translate('e2', 'pnA', 'X')	e2
+names.xml	S	((//ancestor-or-self::text()/b:*)/self::text()[/../node()/descendant::node()[//following::a:item//d:entry[3][//ancestor::d:em[true()]]][true()]][false()]/preceding::d:part/parent::b:* >= (true() and false()) or false())	true
+names.xml	S	count(//following-sibling::text()/*)	0
+names.xml	N	floor(100)	100
+names.xml	S	name(/ancestor-or-self::comment()[false()][/descendant::a2:part[true()]/descendant::a2:part])	
+names.xml	S	/b:*[boolean(preceding::d:root//./@kind)][3]//following::a:part != starts-with(local-name(//descendant::node()[last()]//@a:kind), string(/d:*[2][3]/parent::text()/a2:part))	true
+names.xml	S	count(/child::a:item[//ancestor-or-self::a:*[position() != 1][true()]/@a:kind][position() <= 2]/preceding::d:item[position() > 1])	0
+names.xml	N	floor(.75)	0
+names.xml	S	substring('urn:a', 7.)	
+names.xml	S	/following-sibling::node()[/a:part/descendant-or-self::d:part[/child::b:*[false()]//@n][1]]//b:entry[true()][2]/@* > self::d:entry[position() > last() - 1]	false
+names.xml	S	count(/following-sibling::node()[last() - 1] | (//child::*)/..)	6
+names.xml	S	concat(name((/following-sibling::node()[last() - 1] | (//child::*)/..)[1]), '|', count((/following-sibling::node()[last() - 1] | (//child::*)/..)[1]/ancestor-or-self::node()), '|', count((/following-sibling::node()[last() - 1] | (//child::*)/..)[1]/preceding-sibling::node()), '|', count((/following-sibling::node()[last() - 1] | (//child::*)/..)[1]/following-sibling::node()), '|', string((/following-sibling::node()[last() - 1] | (//child::*)/..)[1]))	|1|0|0|\n  onep1p2\n  p3two\n  p4three\n  e1e2e3\n  mixed text tail\n
+names.xml	S	concat(name((/following-sibling::node()[last() - 1] | (//child::*)/..)[2]), '|', count((/following-sibling::node()[last() - 1] | (//child::*)/..)[2]/ancestor-or-self::node()), '|', count((/following-sibling::node()[last() - 1] | (//child::*)/..)[2]/preceding-sibling::node()), '|', count((/following-sibling::node()[last() - 1] | (//child::*)/..)[2]/following-sibling::node()), '|', string((/following-sibling::node()[last() - 1] | (//child::*)/..)[2]))	root|2|0|0|\n  onep1p2\n  p3two\n  p4three\n  e1e2e3\n  mixed text tail\n
+names.xml	S	concat(name((/following-sibling::node()[last() - 1] | (//child::*)/..)[3]), '|', count((/following-sibling::node()[last() - 1] | (//child::*)/..)[3]/ancestor-or-self::node()), '|', count((/following-sibling::node()[last() - 1] | (//child::*)/..)[3]/preceding-sibling::node()), '|', count((/following-sibling::node()[last() - 1] | (//child::*)/..)[3]/following-sibling::node()), '|', string((/following-sibling::node()[last() - 1] | (//child::*)/..)[3]))	item|3|1|9|onep1p2
+names.xml	S	concat(name((/following-sibling::node()[last() - 1] | (//child::*)/..)[6]), '|', count((/following-sibling::node()[last() - 1] | (//child::*)/..)[6]/ancestor-or-self::node()), '|', count((/following-sibling::node()[last() - 1] | (//child::*)/..)[6]/preceding-sibling::node()), '|', count((/following-sibling::node()[last() - 1] | (//child::*)/..)[6]/following-sibling::node()), '|', string((/following-sibling::node()[last() - 1] | (//child::*)/..)[6]))	b:list|3|7|3|e1e2e3
+names.xml	N	count(/descendant-or-self::d:*[2][position() = 1])	1
+names.xml	S	name((node())[not(. = '')])	root
+names.xml	S	/item	
+names.xml	S	count(//b:*[boolean(false())])	0
+names.xml	N	ceiling(-1.5)	-1
+names.xml	S	namespace-uri(/d:*[true()])	urn:default
+names.xml	S	boolean(name(/preceding::d:part/*))	false
+names.xml	S	count(//descendant::a:part/child::a:*//@a:*[string-length(.) > 1])	0
+names.xml	N	0.5	0.5
+names.xml	S	string(/ancestor-or-self::*[lang('fr')][2]/text())	
+names.xml	S	((/../following::d:em[3] or /./a2:part[position() != 2]) or contains('1', 'urn:a'))	false
+names.xml	S	count(preceding-sibling::node()[3])	0
+names.xml	N	number(/ancestor::*/following::node()[starts-with('urn:a', 'x')]/child::a:*[(false() and following-sibling::comment()/child::d:entry[false()][false()])][(//node()/. or false())]/@*[last()])	NaN
+names.xml	S	string((/.//.)[. > 2])	
+names.xml	S	(//../preceding-sibling::text()/parent::text()[last() - 1] >= a:item/. or starts-with('1', 'one'))	false
+names.xml	S	count(//a2:part/d:*[true()]//preceding::*[/*//.][false()]/@b:flag | /part[position() < last() - 1]/. | (/node()[true()]//@*)[position() = 2])	1
+names.xml	S	concat(name((//a2:part/d:*[true()]//preceding::*[/*//.][false()]/@b:flag | /part[position() < last() - 1]/. | (/node()[true()]//@*)[position() = 2])[1]), '|', count((//a2:part/d:*[true()]//preceding::*[/*//.][false()]/@b:flag | /part[position() < last() - 1]/. | (/node()[true()]//@*)[position() = 2])[1]/ancestor-or-self::node()), '|', count((//a2:part/d:*[true()]//preceding::*[/*//.][false()]/@b:flag | /part[position() < last() - 1]/. | (/node()[true()]//@*)[position() = 2])[1]/preceding-sibling::node()), '|', count((//a2:part/d:*[true()]//preceding::*[/*//.][false()]/@b:flag | /part[position() < last() - 1]/. | (/node()[true()]//@*)[position() = 2])[1]/following-sibling::node()), '|', string((//a2:part/d:*[true()]//preceding::*[/*//.][false()]/@b:flag | /part[position() < last() - 1]/. | (/node()[true()]//@*)[position() = 2])[1]))	id|3|0|0|r
+names.xml	N	1	1
+names.xml	S	string(3)	3
+names.xml	S	false()	false
+names.xml	S	count(((/.)[. = 'x'])[position() != 2])	0
+names.xml	N	-1.5	-1.5
+names.xml	S	string(0)	0
+names.xml	S	starts-with('1', '1')	true
+names.xml	S	count(/ancestor-or-self::processing-instruction())	0
+names.xml	N	number(//*[2])	NaN
+names.xml	S	string((//b:entry/b:part[child::text()[false()][true()]//parent::d:em/child::d:root])/ancestor-or-self::a:*[child::d:entry][position() < last()])	
+names.xml	S	'two' < /preceding::b:*/preceding::*//@id	false
+names.xml	S	count(/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)	4
+names.xml	S	concat(name((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[1]), '|', count((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[1]/ancestor-or-self::node()), '|', count((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[1]/preceding-sibling::node()), '|', count((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[1]/following-sibling::node()), '|', string((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[1]))	b:part|4|2|0|p2
+names.xml	S	concat(name((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[2]), '|', count((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[2]/ancestor-or-self::node()), '|', count((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[2]/preceding-sibling::node()), '|', count((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[2]/following-sibling::node()), '|', string((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[2]))	b:list|3|7|3|e1e2e3
+names.xml	S	concat(name((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[3]), '|', count((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[3]/ancestor-or-self::node()), '|', count((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[3]/preceding-sibling::node()), '|', count((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[3]/following-sibling::node()), '|', string((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[3]))	b:entry|4|0|2|e1
+names.xml	S	concat(name((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[4]), '|', count((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[4]/ancestor-or-self::node()), '|', count((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[4]/preceding-sibling::node()), '|', count((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[4]/following-sibling::node()), '|', string((/descendant-or-self::comment() | /d:*//child::b:*//descendant-or-self::b:*)[4]))	b:entry|4|1|1|e2
+names.xml	N	sum(/descendant::processing-instruction()//ancestor::*[position() = 2])	0
+names.xml	S	normalize-space(string(/descendant::text()[1]/../preceding::node() | /child::*[1][descendant-or-self::b:list[/child::part[//./preceding-sibling::item[false()]]]]/ancestor::a:part[true()][position() != last()]))	
+names.xml	S	'1' = 'two'	false
+names.xml	S	count((//child::a:part[//self::d:em[position() != 2][last() - 1]/@a:kind[string-length(.) > 1]][position() < 1]/self::a:item[//a:part//@*]/@id)[2])	0
+names.xml	N	sum((following-sibling::*//ancestor::d:em//@*)[not(. = '')])	0
+names.xml	S	substring-after('1', substring-before('urn:a', '1'))	1
+names.xml	S	(false() or false())	false
+names.xml	S	count(((//a:item/b:*//descendant::text())[. > 2])[1])	0
+names.xml	N	1	1
+names.xml	S	translate(substring-before('x', 'two'), ' ', 'xyz')	
+names.xml	S	(/following-sibling::text()//preceding-sibling::text() != 'p1' or lang('e'))	false
+names.xml	S	count((((/*//../following::*[false()])/preceding::b:list[true()][last() - 1]/descendant-or-self::d:entry[child::d:item[true()]/*[//ancestor::d:*[false()]/child::b:list[position() >= 2][true()]]]/parent::b:*)/parent::node())/*[3]//descendant-or-self::node()[position() = 2]//text())	0
+names.xml	N	1	1
+names.xml	S	translate(concat('e2', 'urn:a'), 'pnA', '-')	e2ur:a
+names.xml	S	preceding-sibling::node() >= 2.5	false
+names.xml	S	count(/../@kind)	0
+names.xml	N	sum(self::b:list[2][position() < 1]/child::d:part/self::text()[last()]//@b:flag[not(. = '')])	0
+names.xml	S	string(/ancestor-or-self::a:item[position() = 1]/preceding-sibling::node()[position() > last()])	
+names.xml	S	round(100) < -3	false
+names.xml	S	count(/./part//@kind | /d:root[false()]/ancestor::d:* | (/self::b:part[false()][1])[. = 'x'])	0
+names.xml	N	sum((child::*/*//.)/./@a:*)	NaN
+names.xml	S	substring-before('two', 'two')	
+names.xml	S	starts-with(string(//self::a:item/.//*), concat('e2', 'p1'))	false
+names.xml	S	count((//d:root//. | following-sibling::d:*[false()][false()]/text()[position() = last()][2])/preceding-sibling::d:root//text()[true()][2]/..)	0
+names.xml	N	((0.5 * 2.5) + 3)	4.25
+names.xml	S	string(0)	0
+names.xml	S	lang('en')	false
+names.xml	S	count(/child::text()/parent::node()[/d:item/.] | d:root//following-sibling::processing-instruction()/child::node()[/node()][true()])	0
+names.xml	N	sum(((/preceding-sibling::text()[true()]/.)/following::*)[1])	0
+names.xml	S	string(self::item//@b:flag | //ancestor::*/./text())	\n  
+names.xml	S	contains(substring('one', .75, 0), substring-after('x', 'e2'))	true
+names.xml	S	count(/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])	13
+names.xml	S	concat(name((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[1]), '|', count((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[1]/ancestor-or-self::node()), '|', count((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[1]/preceding-sibling::node()), '|', count((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[1]/following-sibling::node()), '|', string((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[1]))	root|2|0|0|\n  onep1p2\n  p3two\n  p4three\n  e1e2e3\n  mixed text tail\n
+names.xml	S	concat(name((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[2]), '|', count((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[2]/ancestor-or-self::node()), '|', count((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[2]/preceding-sibling::node()), '|', count((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[2]/following-sibling::node()), '|', string((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[2]))	item|3|1|9|onep1p2
+names.xml	S	concat(name((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[3]), '|', count((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[3]/ancestor-or-self::node()), '|', count((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[3]/preceding-sibling::node()), '|', count((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[3]/following-sibling::node()), '|', string((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[3]))	a:part|4|1|1|p1
+names.xml	S	concat(name((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[13]), '|', count((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[13]/ancestor-or-self::node()), '|', count((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[13]/preceding-sibling::node()), '|', count((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[13]/following-sibling::node()), '|', string((/child::b:entry/child::b:*[position() <= 2] | //parent::* | (/ancestor::d:item[true()]/child::a:item/..)/d:root[position() > 2])[13]))	em|3|9|1|text
+names.xml	N	number('two')	NaN
+names.xml	S	string(0)	0
+names.xml	S	(/a:item[1]//preceding::text())/descendant-or-self::node()[1][position() = 2]//parent::d:item <= string(/ancestor::a:part/preceding-sibling::d:part[false()][3]//@b:flag)	false
+names.xml	S	count(/..//self::b:part | child::b:entry[true()] | ancestor::a2:part//child::*[/following-sibling::a:item[true()]/d:part[true()]//node()[false()]//@*])	0
+names.xml	N	100	100
+names.xml	S	'p1'	p1
+names.xml	S	'one' <= ./part/preceding::d:em | /text()//.	false
+names.xml	S	count(//descendant-or-self::b:list[/child::comment()//*[/preceding-sibling::d:root/child::d:part[true()]]//@a:kind[position() <= last()] < 100]//ancestor::node()/@kind | (//descendant::text()/..)[. = ''])	0
+names.xml	N	sum(/b:list)	0
+names.xml	S	'1'	1
+names.xml	S	starts-with(local-name(/descendant::*[true()][last() - 1]/processing-instruction()[.][position() = 1]), 'two')	false
+names.xml	S	count(item/@n)	0
+names.xml	N	(1 * (1 mod -1.5))	1
+names.xml	S	local-name(/parent::a:*[position() = 2][//self::d:*[last()][position() >= 2]] | /following::d:entry[last() - 1][true()]/child::b:list/parent::a2:part[position() <= 1])	
+names.xml	S	(//.//self::d:root[position() = 2][true()]/@*)[string-length(.) > 1] | preceding-sibling::part >= (/d:em/child::a:item)/preceding::*//@a:kind | (//descendant-or-self::d:em[true()]//d:part[//following::a:*[true()][false()]/@id[position() <= 1]][true()]/ancestor-or-self::d:part[false()][last()])[1]	false
+names.xml	S	count((/.././comment()[false()])/descendant-or-self::*)	0
+names.xml	N	string-length('e2')	2
+names.xml	S	substring(namespace-uri(/..//a2:part[//b:list]/item[/..//child::text()[1]/ancestor-or-self::text()]), sum(child::*), (0 + 2.5))	
+names.xml	S	//preceding-sibling::d:*[false()][/preceding-sibling::node()[position() >= 2]//@a:*] > (/descendant-or-self::a:item[/ancestor::a:item][false()]//d:root)/parent::item	false
+names.xml	S	count(//ancestor-or-self::text()[position() = 2]/..)	0
+names.xml	N	sum((//../text()[3][position() < last() - 1])[. = '1'])	0
+names.xml	S	normalize-space(concat('x', 'one'))	xone
+names.xml	S	(/child::b:list)/b:list | (//a:item[3])[position() < 1] != //b:list['x' != 'e2']//@a:*	false
+names.xml	S	count(/child::*[3]/.)	0
+names.xml	N	0	0
+names.xml	S	substring(substring-after('one', substring('1', .75, 2.5)), (10 mod -1), (sum(//text()/a:*) + 0.5))	
+names.xml	S	(parent::a2:part)[last()] = (following-sibling::comment()/../@n)[last()]	false
+names.xml	S	count(/././/.)	31
+names.xml	S	concat(name((/././/.)[1]), '|', count((/././/.)[1]/ancestor-or-self::node()), '|', count((/././/.)[1]/preceding-sibling::node()), '|', count((/././/.)[1]/following-sibling::node()), '|', string((/././/.)[1]))	|1|0|0|\n  onep1p2\n  p3two\n  p4three\n  e1e2e3\n  mixed text tail\n
+names.xml	S	concat(name((/././/.)[2]), '|', count((/././/.)[2]/ancestor-or-self::node()), '|', count((/././/.)[2]/preceding-sibling::node()), '|', count((/././/.)[2]/following-sibling::node()), '|', string((/././/.)[2]))	root|2|0|0|\n  onep1p2\n  p3two\n  p4three\n  e1e2e3\n  mixed text tail\n
+names.xml	S	concat(name((/././/.)[3]), '|', count((/././/.)[3]/ancestor-or-self::node()), '|', count((/././/.)[3]/preceding-sibling::node()), '|', count((/././/.)[3]/following-sibling::node()), '|', string((/././/.)[3]))	|3|0|10|\n  
+names.xml	S	concat(name((/././/.)[31]), '|', count((/././/.)[31]/ancestor-or-self::node()), '|', count((/././/.)[31]/preceding-sibling::node()), '|', count((/././/.)[31]/following-sibling::node()), '|', string((/././/.)[31]))	|3|10|0| tail\n
+names.xml	N	100	100
+names.xml	S	'p1'	p1
+names.xml	S	sum(/.//descendant-or-self::d:item[preceding::processing-instruction()/ancestor::*/@*]/following::d:root[false()]) != sum(/ancestor-or-self::a:item//parent::part[position() <= 2][position() != 1]/@a:kind)	false
+names.xml	S	count(following-sibling::d:part)	0
+names.xml	N	2.5	2.5
+names.xml	S	string(1)	1
+names.xml	S	((true() and false()) and contains('one', '1'))	false
+names.xml	S	count(/child::d:*[(1 mod 2.5) <= 3]/preceding::processing-instruction()[100 < number('x')])	0
+names.xml	N	(.75 + 100)	100.75
+names.xml	S	translate('e2', 'abc', '')	e2
+names.xml	S	substring(concat('two', 'x'), sum(//self::node()[/node()/parent::b:list]/b:entry[3]/*), 0) <= /following-sibling::comment()//ancestor::comment()[false()]/@n | (/node())/child::a2:part[false()][false()]/child::d:item//@b:flag	false
+names.xml	S	count((//ancestor::a:item[false()])[position() != 2])	0
+names.xml	N	count(/following-sibling::d:part[position() <= last() - 1]//parent::d:em[2][true()])	0
+names.xml	S	concat(string(-1), string(1))	-11
+names.xml	S	.75 < 3 = //b:* | d:entry[false()]/comment()	true
+names.xml	S	count((//following::b:part[last() - 1][position() < 1]//b:part[false()]//preceding-sibling::text()[2])[string-length(.) > 1])	0
+names.xml	N	number(normalize-space(substring('x', 0.5)))	NaN
+names.xml	S	concat(normalize-space('two'), normalize-space(''))	two
+names.xml	S	(contains(local-name(//*//descendant::b:list), '1') or 3 > number('one'))	false
+names.xml	S	count((*)/a:item)	1
+names.xml	S	concat(name(((*)/a:item)[1]), '|', count(((*)/a:item)[1]/ancestor-or-self::node()), '|', count(((*)/a:item)[1]/preceding-sibling::node()), '|', count(((*)/a:item)[1]/following-sibling::node()), '|', string(((*)/a:item)[1]))	a:item|3|3|7|p3two
+names.xml	N	1	1
+names.xml	S	translate('1', 'abc', '')	1
+names.xml	S	0 >= (0.5 + round(1))	false
+names.xml	S	count(//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])	17
+names.xml	S	concat(name((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[1]), '|', count((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[1]/ancestor-or-self::node()), '|', count((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[1]/preceding-sibling::node()), '|', count((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[1]/following-sibling::node()), '|', string((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[1]))	|3|0|10|\n  
+names.xml	S	concat(name((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[2]), '|', count((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[2]/ancestor-or-self::node()), '|', count((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[2]/preceding-sibling::node()), '|', count((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[2]/following-sibling::node()), '|', string((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[2]))	|4|0|2|one
+names.xml	S	concat(name((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[3]), '|', count((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[3]/ancestor-or-self::node()), '|', count((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[3]/preceding-sibling::node()), '|', count((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[3]/following-sibling::node()), '|', string((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[3]))	|5|0|0|p1
+names.xml	S	concat(name((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[17]), '|', count((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[17]/ancestor-or-self::node()), '|', count((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[17]/preceding-sibling::node()), '|', count((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[17]/following-sibling::node()), '|', string((//child::text() | (/a2:part)/following-sibling::*[position() <= 2][false()])[17]))	|3|10|0| tail\n
+names.xml	N	count(/child::*)	1
+names.xml	S	substring('', sum((text()/following::d:*[3]/ancestor-or-self::text()//@n)[position() <= 1]), -3)	
+names.xml	S	((/d:*//text() or true()) and 7. <= 3)	false
+names.xml	S	count(((descendant::*[3][last()])[3])[. > 2])	0
+names.xml	N	-1.5	-1.5
+names.xml	S	concat('p1', string(count(/descendant-or-self::comment()/@kind)))	p10
+names.xml	S	2.5 != -1.5 < //child::a:*	true
+names.xml	S	count(child::d:em[true()][/self::a:*[true()]//following-sibling::comment()[true()][true()]]/child::d:entry[true()])	0
+names.xml	N	((ceiling(2.5) - 0.25) - floor(-7.))	9.75
+names.xml	S	substring-after('one', concat(substring-after('one', 'urn:a'), 'urn:a'))	
+names.xml	S	-1 != (0 mod 0.25)	true
+names.xml	S	count((/parent::text()[/descendant-or-self::b:part]//self::processing-instruction())[not(. = '')])	0
+names.xml	N	count(d:entry[true()])	0
+names.xml	S	name((//child::node()[last()]/descendant::a:part)/parent::a:item/item)	
+names.xml	S	-1 >= round(2.5)	false
+names.xml	S	count(((/ancestor-or-self::b:part)/descendant-or-self::a:item[//..//b:*//@b:flag[string-length(.) > 1]])[position() >= last() - 1])	0
+names.xml	N	((0 div .75) div -1.5)	0
+names.xml	S	string(//d:item[last() - 1]/.)	onep1p2
+names.xml	S	/d:em[position() != last()]	
+names.xml	S	count(/..)	0
+names.xml	N	sum((comment()[false()]/parent::processing-instruction()[/*[position() != last() - 1][3]]/descendant-or-self::comment())/.//ancestor::b:*[2])	0
+names.xml	S	string(0)	0
+names.xml	S	0.5 = (-1.5 - 0)	false
+names.xml	S	count((/child::d:item[true()][false()] | //comment()//text())/following::*[false()]/ancestor-or-self::d:item[position() > 1][true()]//parent::a:part)	0
+names.xml	N	(1 mod -1.5)	1
+names.xml	S	translate(substring('one', 2.5), ' ', 'xyz')	e
+names.xml	S	not(/./item)	true
+names.xml	S	count((//ancestor-or-self::a2:part)[. = '1'])	0
+names.xml	N	(2.5 div sum(/preceding::comment()/.))	Infinity
+names.xml	S	string((//descendant-or-self::text()[position() <= last()][1]/.)[. > 2])	
+names.xml	S	(true() or false())	true
+names.xml	S	count(child::*/*//node()[false()]//@b:flag | /child::node())	1
+names.xml	S	concat(name((child::*/*//node()[false()]//@b:flag | /child::node())[1]), '|', count((child::*/*//node()[false()]//@b:flag | /child::node())[1]/ancestor-or-self::node()), '|', count((child::*/*//node()[false()]//@b:flag | /child::node())[1]/preceding-sibling::node()), '|', count((child::*/*//node()[false()]//@b:flag | /child::node())[1]/following-sibling::node()), '|', string((child::*/*//node()[false()]//@b:flag | /child::node())[1]))	root|2|0|0|\n  onep1p2\n  p3two\n  p4three\n  e1e2e3\n  mixed text tail\n
+names.xml	N	2	2
+names.xml	S	string((/descendant::a:*[true()]/parent::text()[last() - 1]/processing-instruction() | //d:em[position() <= last() - 1]/descendant::a2:part[true()])/child::node()/d:root)	
+names.xml	S	starts-with(substring('p1', 1), string(/ancestor-or-self::text()/preceding-sibling::*[descendant-or-self::d:item][position() > 2]))	true
+names.xml	S	count(a2:part[3]/@a:kind | ancestor::d:*[false()][2]/node() | (/child::a:item)[. > 2])	0
+names.xml	N	floor(sum(/descendant::d:entry/following-sibling::*[true()]//processing-instruction()))	0
+names.xml	S	'1'	1
+names.xml	S	(starts-with('p1', 'x') or (true() and false()))	false
+names.xml	S	count(//ancestor-or-self::text()/a:item[last()])	0
+names.xml	N	1	1
+names.xml	S	substring-before(concat('urn:a', 'e2'), substring('two', 100, 100))	
+names.xml	S	lang('en')	false
+names.xml	S	count((/..//parent::b:entry)/text()[last()]/preceding::d:entry[false()] | /*)	1
+names.xml	S	concat(name(((/..//parent::b:entry)/text()[last()]/preceding::d:entry[false()] | /*)[1]), '|', count(((/..//parent::b:entry)/text()[last()]/preceding::d:entry[false()] | /*)[1]/ancestor-or-self::node()), '|', count(((/..//parent::b:entry)/text()[last()]/preceding::d:entry[false()] | /*)[1]/preceding-sibling::node()), '|', count(((/..//parent::b:entry)/text()[last()]/preceding::d:entry[false()] | /*)[1]/following-sibling::node()), '|', string(((/..//parent::b:entry)/text()[last()]/preceding::d:entry[false()] | /*)[1]))	root|2|0|0|\n  onep1p2\n  p3two\n  p4three\n  e1e2e3\n  mixed text tail\n
+names.xml	N	number(string(//d:em/processing-instruction()[true()]))	NaN
+names.xml	S	substring('x', 7.)	
+names.xml	S	'' != 'one'	true
+names.xml	S	count(/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())	17
+names.xml	S	concat(name((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[1]), '|', count((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[1]/ancestor-or-self::node()), '|', count((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[1]/preceding-sibling::node()), '|', count((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[1]/following-sibling::node()), '|', string((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[1]))	|3|0|10|\n  
+names.xml	S	concat(name((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[2]), '|', count((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[2]/ancestor-or-self::node()), '|', count((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[2]/preceding-sibling::node()), '|', count((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[2]/following-sibling::node()), '|', string((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[2]))	|4|0|2|one
+names.xml	S	concat(name((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[3]), '|', count((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[3]/ancestor-or-self::node()), '|', count((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[3]/preceding-sibling::node()), '|', count((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[3]/following-sibling::node()), '|', string((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[3]))	|5|0|0|p1
+names.xml	S	concat(name((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[17]), '|', count((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[17]/ancestor-or-self::node()), '|', count((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[17]/preceding-sibling::node()), '|', count((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[17]/following-sibling::node()), '|', string((/following::node()[position() != last() - 1][1]//@kind | preceding-sibling::*//.. | //descendant::text()//descendant-or-self::node())[17]))	|3|10|0| tail\n
+names.xml	N	0	0
+names.xml	S	string(1)	1
+names.xml	S	lang('e')	false
+names.xml	S	count(/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)	14
+names.xml	S	concat(name((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[1]), '|', count((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[1]/ancestor-or-self::node()), '|', count((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[1]/preceding-sibling::node()), '|', count((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[1]/following-sibling::node()), '|', string((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[1]))	|1|0|0|\n  onep1p2\n  p3two\n  p4three\n  e1e2e3\n  mixed text tail\n
+names.xml	S	concat(name((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[2]), '|', count((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[2]/ancestor-or-self::node()), '|', count((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[2]/preceding-sibling::node()), '|', count((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[2]/following-sibling::node()), '|', string((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[2]))	root|2|0|0|\n  onep1p2\n  p3two\n  p4three\n  e1e2e3\n  mixed text tail\n
+names.xml	S	concat(name((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[3]), '|', count((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[3]/ancestor-or-self::node()), '|', count((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[3]/preceding-sibling::node()), '|', count((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[3]/following-sibling::node()), '|', string((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[3]))	item|3|1|9|onep1p2
+names.xml	S	concat(name((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[14]), '|', count((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[14]/ancestor-or-self::node()), '|', count((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[14]/preceding-sibling::node()), '|', count((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[14]/following-sibling::node()), '|', string((/ancestor::text()[true()]/d:item[(false() and /*/following-sibling::comment()/parent::d:item[1])][/d:em/child::d:root[position() <= last()]/. < 'p1']//a:part[//child::d:root[true()]//@n]/@a:* | //.. | /parent::*[last() - 1][position() != 1]//b:entry[position() > last() - 1][true()]/@kind[not(. = '')] | .//b:part)[14]))	em|3|9|1|text
+names.xml	N	sum(//descendant-or-self::d:root[last() - 1]//child::d:em[true()])	0
+names.xml	S	string(/node()[contains('x', '')][last()])	\n  onep1p2\n  p3two\n  p4three\n  e1e2e3\n  mixed text tail\n
+names.xml	S	('two' != 'one' or d:part[position() <= last() - 1][2]//.. <= //descendant-or-self::comment()/following-sibling::b:list/.)	true
+names.xml	S	count((/node()[3]//self::b:*)[string-length(.) > 1])	0
+names.xml	N	((3 mod .75) + number('x'))	NaN
+names.xml	S	name(/preceding::b:entry)	
+names.xml	S	not(string(1))	false
+tree.xml	S	count(/preceding-sibling::processing-instruction()/descendant-or-self::d[true()])	0
+tree.xml	N	number(/ancestor::text()[position() <= last() - 1][2]/preceding-sibling::b//@* | /descendant::text()[position() <= last()][1]/self::b/following-sibling::a[false()])	NaN
+tree.xml	S	namespace-uri(//..)	
+tree.xml	S	(normalize-space('') != concat('45', '2') or '45' = normalize-space('1'))	true
+tree.xml	S	count(/e/..)	0
+tree.xml	N	number(text() | node() | /child::t[true()][position() > 1]/t)	NaN
+tree.xml	S	translate(string(//ancestor-or-self::d[false()][true()]/..), 'pnA', '')	
+tree.xml	S	//t[last()]//./.. >= 0	true
+tree.xml	S	count((/node()//t)[. > 2] | (/../self::comment()[true()])/c/node())	0
+tree.xml	N	sum(//t[/ancestor-or-self::*/e[position() < last()]/*[position() <= last() - 1][t[last() - 1]/@*[1]]/@*]/text()[last()])	0
+tree.xml	S	string(ceiling(-1.5))	-1
+tree.xml	S	'y' < /parent::text()/descendant-or-self::* | /child::c[true()][last()]	false
+tree.xml	S	count((/self::node()[2]/descendant::e[true()]//child::*[false()][2]//@*[position() != last()])[not(. = '')])	0
+tree.xml	N	(sum(//./text()[true()]/@*) * number('1'))	0
+tree.xml	S	'y'	y
+tree.xml	S	//t[position() <= 2] = /ancestor-or-self::t[false()][/../.]	false
+tree.xml	S	count(((/following-sibling::f)[position() < 2])/t[/preceding::node()[true()]/following::node()]/parent::f[false()])	0
+tree.xml	N	-(1 - 100)	99
+tree.xml	S	'3'	3
+tree.xml	S	-1.5 = 3	false
+tree.xml	S	count((/preceding::*/preceding-sibling::*)[1] | child::a)	0
+tree.xml	N	(1 div 1)	1
+tree.xml	S	substring-before('', '3')	
+tree.xml	S	normalize-space(string(/child::b[last() - 1])) = namespace-uri(/c//@x | preceding::c[true()][ancestor-or-self::d/preceding-sibling::comment()]/child::text()[false()]/*[position() >= 2])	true
+tree.xml	S	count(/following-sibling::*/d)	0
+tree.xml	N	1	1
+tree.xml	S	substring('x', sum(descendant-or-self::f[true()][last() - 1]/..//t))	x
+tree.xml	S	/. > (/self::f/descendant::c[a/ancestor-or-self::f[true()][false()]/@*[position() = 1]])/.//.	false
+tree.xml	S	count(((//t[1][last() - 1])[position() >= 1])/e | (//. | /child::text()//b)/self::e[false()])	0
+tree.xml	N	1	1
+tree.xml	S	substring('2', -1)	2
+tree.xml	S	0.5 >= -(7. + 7.)	true
+tree.xml	S	count(following-sibling::text()/f[false()]//@* | /child::comment()[/descendant::b/parent::f[true()]] | descendant-or-self::*/child::d[true()])	1
+tree.xml	S	concat(name((following-sibling::text()/f[false()]//@* | /child::comment()[/descendant::b/parent::f[true()]] | descendant-or-self::*/child::d[true()])[1]), '|', count((following-sibling::text()/f[false()]//@* | /child::comment()[/descendant::b/parent::f[true()]] | descendant-or-self::*/child::d[true()])[1]/ancestor-or-self::node()), '|', count((following-sibling::text()/f[false()]//@* | /child::comment()[/descendant::b/parent::f[true()]] | descendant-or-self::*/child::d[true()])[1]/preceding-sibling::node()), '|', count((following-sibling::text()/f[false()]//@* | /child::comment()[/descendant::b/parent::f[true()]] | descendant-or-self::*/child::d[true()])[1]/following-sibling::node()), '|', string((following-sibling::text()/f[false()]//@* | /child::comment()[/descendant::b/parent::f[true()]] | descendant-or-self::*/child::d[true()])[1]))	d|5|1|0|5
+tree.xml	N	floor((sum(//descendant-or-self::e[true()][/text()]/ancestor::b//child::node()[false()]) mod number('y')))	NaN
+tree.xml	S	substring('45', 3)	
+tree.xml	S	starts-with(translate('1', 'e1', 'xyz'), '2')	false
+tree.xml	S	count(ancestor-or-self::c[number(/preceding-sibling::*[2]) >= round(1)]/f)	0
+tree.xml	N	sum((//preceding-sibling::*[false()] | descendant::processing-instruction('p')[/ancestor-or-self::d[text()[2][false()]/following-sibling::*//@*]/child::c[true()][false()]]/ancestor::processing-instruction()[false()]/child::b)/ancestor::*//@x)	0
+tree.xml	S	''	
+tree.xml	S	starts-with('x', '45')	false
+tree.xml	S	count(/preceding-sibling::text()[2.5 = 0]//node()[2.5 <= 3])	0
+tree.xml	N	(-1 div (2.5 div .75))	-0.3
+tree.xml	S	normalize-space(substring('3', 3, 0.25))	
+tree.xml	S	contains(normalize-space('y'), substring('45', 100))	true
+tree.xml	S	count(/b[false()]/following::e | ancestor::d[true()]//child::node())	0
+tree.xml	N	sum(//. | /node()[true()][3]/descendant-or-self::c[true()]//c)	NaN
+tree.xml	S	concat(string(self::f[true()]/.), concat('2', '45'))	245
+tree.xml	S	(/b//@x)[. = 'y'] < (true() and true())	true
+tree.xml	S	count(/preceding-sibling::t[not(translate('45', 'abc', 'xyz'))][last()])	0
+tree.xml	N	3	3
+tree.xml	S	namespace-uri((/child::node())[. = 'y'])	
+tree.xml	S	2.5 = 0.5	false
+tree.xml	S	count((//following-sibling::c)[last() - 1])	0
+tree.xml	N	floor(0.25)	0
+tree.xml	S	'3'	3
+tree.xml	S	0.25 <= 1	true
+tree.xml	S	count((/.//*[2][contains('1', '1')])[last() - 1])	1
+tree.xml	S	concat(name(((/.//*[2][contains('1', '1')])[last() - 1])[1]), '|', count(((/.//*[2][contains('1', '1')])[last() - 1])[1]/ancestor-or-self::node()), '|', count(((/.//*[2][contains('1', '1')])[last() - 1])[1]/preceding-sibling::node()), '|', count(((/.//*[2][contains('1', '1')])[last() - 1])[1]/following-sibling::node()), '|', string(((/.//*[2][contains('1', '1')])[last() - 1])[1]))	b|4|1|0|45
+tree.xml	N	(sum(/node()/@* | //descendant::b//@*) + sum(//.//child::text()))	NaN
+tree.xml	S	string(preceding-sibling::f)	
+tree.xml	S	(false() or /ancestor::processing-instruction())	false
+tree.xml	S	count(/ancestor-or-self::b[position() = 2]//@*)	0
+tree.xml	N	7.	7
+tree.xml	S	normalize-space('')	
+tree.xml	S	(false() and /descendant::node()[true()]/self::text()[1]/descendant::*)	false
+tree.xml	S	count(/..)	0
+tree.xml	N	sum((/preceding::node()[false()]/a[last()])/ancestor::a/following-sibling::text() | (/ancestor-or-self::*)[position() > last() - 1])	0
+tree.xml	S	string(-1)	-1
+tree.xml	S	not((number('y') * number('x')))	true
+tree.xml	S	count(ancestor-or-self::f)	0
+tree.xml	N	10	10
+tree.xml	S	substring-after('x', '1')	
+tree.xml	S	substring-before('y', '') != substring-before('', '')	false
+tree.xml	S	count((/preceding-sibling::node()/..)[position() <= last()])	0
+tree.xml	N	sum(//following-sibling::t[2][1]/b[false()])	0
+tree.xml	S	'3'	3
+tree.xml	S	'x' = '45'	false
+tree.xml	S	count(/preceding::a[position() = 2]/..)	0
+tree.xml	N	sum(parent::e/preceding::c/@x)	0
+tree.xml	S	concat(local-name((/text()[false()][last()]/text()/preceding-sibling::f[false()])/.), 'y')	y
+tree.xml	S	//. < ''	false
+tree.xml	S	count(/descendant::c[false()]/text() | /./preceding-sibling::e)	0
+tree.xml	N	count((/d//self::c[1])[. > 2])	0
+tree.xml	S	local-name(/parent::text()[false()]/ancestor-or-self::a[last()] | (//b[position() <= last() - 1][true()]/.)/parent::text())	
+tree.xml	S	contains('2', substring('y', 3, 0.25))	true
+tree.xml	S	count((preceding-sibling::*[/descendant::a]/self::d[3])[position() != 1])	0
+tree.xml	N	(sum(/d) div (100 mod 7.))	0
+tree.xml	S	name(descendant-or-self::t[//ancestor::b/node()/ancestor::text()[last()]][last()])	
+tree.xml	S	(/f/following::d)/e/. > '45'	false
+tree.xml	S	count(((/e[position() < last() - 1][position() < 1])/descendant-or-self::text()/../descendant::c[true()][true()])[string-length(.) > 1])	0
+tree.xml	N	10	10
+tree.xml	S	local-name(/e/*[true()][/child::*/@x])	
+tree.xml	S	/parent::node()[boolean(0.5)]//@* = //self::a//child::d[last() - 1] | /*[position() >= last()][preceding-sibling::*//ancestor::*//..]//ancestor-or-self::b[false()] | /*/@*	false
+tree.xml	S	count(/processing-instruction() | child::b | /child::c/child::c[.][false()]//@* | /f[following::e/@*]//preceding-sibling::b[position() != last() - 1])	0
+tree.xml	N	(100 div 2.5)	40
+tree.xml	S	translate('1', 'e1', '')	
+tree.xml	S	true()	true
+tree.xml	S	count(/self::text() | ((/./processing-instruction()[true()][/./child::*])[2])/following::comment()[false()]/d[2])	0
+tree.xml	N	(count(//./processing-instruction()/@x) div 0.5)	0
+tree.xml	S	string(//child::*[2][position() > last() - 1]/a[true()]/parent::node()[position() > last()])	
+tree.xml	S	3 >= //node()//processing-instruction('p')[/following-sibling::f]//*	false
+tree.xml	S	count(/preceding::c//f[/preceding::f//text()[last() - 1][false()]][last()] | (child::d)/following::*[self::d[position() <= last() - 1]//@x]//@x)	0
+tree.xml	N	count(*[position() >= 2][position() != last()]/d[last() - 1]/@*)	0
+tree.xml	S	normalize-space(string(child::b[position() <= 2]))	
+tree.xml	S	(child::*/self::f[position() < last() - 1] > self::b[position() <= 2] or starts-with('3', '45'))	false
+tree.xml	S	count((/ancestor::b[false()]//ancestor::node()[2])/..//processing-instruction('p')/preceding::c[last() - 1]/@* | /preceding::processing-instruction('p')//ancestor-or-self::c//ancestor-or-self::d)	0
+tree.xml	N	number('')	NaN
+tree.xml	S	substring('y', 7., .75)	
+tree.xml	S	sum(/descendant-or-self::node()[position() > 2][position() < 1]//@*) > floor(7.)	false
+tree.xml	S	count(descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])	15
+tree.xml	S	concat(name((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[1]), '|', count((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[1]/ancestor-or-self::node()), '|', count((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[1]/preceding-sibling::node()), '|', count((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[1]/following-sibling::node()), '|', string((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[1]))	t|2|0|0|123x45y6
+tree.xml	S	concat(name((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[2]), '|', count((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[2]/ancestor-or-self::node()), '|', count((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[2]/preceding-sibling::node()), '|', count((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[2]/following-sibling::node()), '|', string((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[2]))	a|3|0|2|123x
+tree.xml	S	concat(name((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[3]), '|', count((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[3]/ancestor-or-self::node()), '|', count((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[3]/preceding-sibling::node()), '|', count((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[3]/following-sibling::node()), '|', string((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[3]))	b|4|0|2|12
+tree.xml	S	concat(name((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[15]), '|', count((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[15]/ancestor-or-self::node()), '|', count((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[15]/preceding-sibling::node()), '|', count((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[15]/following-sibling::node()), '|', string((descendant-or-self::t/descendant-or-self::*[not(false())][-1.5 != 0])[15]))	f|4|3|0|6
+tree.xml	N	(100 - 2.5)	97.5
+tree.xml	S	string(string-length('2'))	1
+tree.xml	S	(/following::d//text()[last()])/c > /processing-instruction()[.//*[true()][//descendant::t[false()]//text()/parent::d] > 0.5]/descendant-or-self::e	false
+tree.xml	S	count((//*[false()][//child::*//following::*[/child::b[/preceding::node()][/ancestor-or-self::f//text()[2]]/following-sibling::c][1]]/a[false()])[not(. = '')])	0
+tree.xml	N	sum(/d/child::c[true()][true()])	0
+tree.xml	S	substring('3', .75, 0)	
+tree.xml	S	//. > (//ancestor-or-self::a[//./child::a][false()]//d[position() = last() - 1]/..//@x)[3] | (/.//descendant-or-self::a[1])[position() < last()]	false
+tree.xml	S	count((/preceding-sibling::f//@*[string-length(.) > 1] | (//ancestor-or-self::*/ancestor::node()[position() < last()][true()])[1])[. = '3'])	0
+tree.xml	N	count(//..//following-sibling::*[false()][1]/child::b[position() != 1])	0
+tree.xml	S	translate('45', 'abc', '-')	45
+tree.xml	S	starts-with('x', concat('y', 'x'))	false
+tree.xml	S	count(//*/child::node())	24
+tree.xml	S	concat(name((//*/child::node())[1]), '|', count((//*/child::node())[1]/ancestor-or-self::node()), '|', count((//*/child::node())[1]/preceding-sibling::node()), '|', count((//*/child::node())[1]/following-sibling::node()), '|', string((//*/child::node())[1]))	a|3|0|2|123x
+tree.xml	S	concat(name((//*/child::node())[2]), '|', count((//*/child::node())[2]/ancestor-or-self::node()), '|', count((//*/child::node())[2]/preceding-sibling::node()), '|', count((//*/child::node())[2]/following-sibling::node()), '|', string((//*/child::node())[2]))	b|4|0|2|12
+tree.xml	S	concat(name((//*/child::node())[3]), '|', count((//*/child::node())[3]/ancestor-or-self::node()), '|', count((//*/child::node())[3]/preceding-sibling::node()), '|', count((//*/child::node())[3]/following-sibling::node()), '|', string((//*/child::node())[3]))	c|5|0|1|1
+tree.xml	S	concat(name((//*/child::node())[24]), '|', count((//*/child::node())[24]/ancestor-or-self::node()), '|', count((//*/child::node())[24]/preceding-sibling::node()), '|', count((//*/child::node())[24]/following-sibling::node()), '|', string((//*/child::node())[24]))	|5|0|0|6
+tree.xml	N	0	0
+tree.xml	S	local-name(/t[position() != 1]//@x)	
+tree.xml	S	0.5 < 1	true
+tree.xml	S	count((self::node()//following::*//parent::d)/following::d[last()])	0
+tree.xml	N	.75	0.75
+tree.xml	S	substring(concat(substring-after('3', '3'), 'y'), 0.25, 3)	y
+tree.xml	S	(0 != -1.5 and /parent::e/parent::comment())	false
+tree.xml	S	count(//f//..)	2
+tree.xml	S	concat(name((//f//..)[1]), '|', count((//f//..)[1]/ancestor-or-self::node()), '|', count((//f//..)[1]/preceding-sibling::node()), '|', count((//f//..)[1]/following-sibling::node()), '|', string((//f//..)[1]))	e|3|2|0|y6
+tree.xml	S	concat(name((//f//..)[2]), '|', count((//f//..)[2]/ancestor-or-self::node()), '|', count((//f//..)[2]/preceding-sibling::node()), '|', count((//f//..)[2]/following-sibling::node()), '|', string((//f//..)[2]))	f|4|3|0|6
+tree.xml	N	3	3
+tree.xml	S	substring(concat('x', '45'), 1, sum(/child::node()//a[3]//*))	
+tree.xml	S	sum(/descendant-or-self::t) != .75	true
+tree.xml	S	count((((//descendant-or-self::f//descendant::text()[last() - 1])[1])/child::processing-instruction('p')//descendant-or-self::text()/descendant-or-self::text()[2])[string-length(.) > 1])	0
+tree.xml	N	number('y')	NaN
+tree.xml	S	normalize-space(normalize-space('2'))	2
+tree.xml	S	concat('3', '3') != /self::e//..	false
+tree.xml	S	count(/e[2][3 != (3 + 100)]/preceding::comment())	0
+tree.xml	N	2.5	2.5
+tree.xml	S	'3'	3
+tree.xml	S	normalize-space('') != concat(concat('45', '1'), string(//descendant::t[position() >= last()]/b//../@*))	true
+tree.xml	S	count(//./text()/child::*)	0
+tree.xml	N	0	0
+tree.xml	S	namespace-uri(descendant-or-self::f[last()]//@x)	
+tree.xml	S	(0.5 mod 0.25) < -0.25	false
+tree.xml	S	count((/descendant::text()[last()]/following::e//parent::a)[position() >= 1] | (.)[position() <= last()])	1
+tree.xml	S	concat(name(((/descendant::text()[last()]/following::e//parent::a)[position() >= 1] | (.)[position() <= last()])[1]), '|', count(((/descendant::text()[last()]/following::e//parent::a)[position() >= 1] | (.)[position() <= last()])[1]/ancestor-or-self::node()), '|', count(((/descendant::text()[last()]/following::e//parent::a)[position() >= 1] | (.)[position() <= last()])[1]/preceding-sibling::node()), '|', count(((/descendant::text()[last()]/following::e//parent::a)[position() >= 1] | (.)[position() <= last()])[1]/following-sibling::node()), '|', string(((/descendant::text()[last()]/following::e//parent::a)[position() >= 1] | (.)[position() <= last()])[1]))	|1|0|0|123x45y6
+tree.xml	N	count(//ancestor-or-self::t[/ancestor::f[true()][position() >= last() - 1]/@x[. > 2]]/descendant-or-self::f[true()][position() = last()]//@x)	0
+tree.xml	S	namespace-uri((//b/descendant::*[../descendant-or-self::comment()[last() - 1]][false()])/ancestor::c[false()]//parent::c)	
+tree.xml	S	lang('fr')	false
+tree.xml	S	count(//ancestor-or-self::f | /*[//t]//child::processing-instruction()[false()]//b[/c])	1
+tree.xml	S	concat(name((//ancestor-or-self::f | /*[//t]//child::processing-instruction()[false()]//b[/c])[1]), '|', count((//ancestor-or-self::f | /*[//t]//child::processing-instruction()[false()]//b[/c])[1]/ancestor-or-self::node()), '|', count((//ancestor-or-self::f | /*[//t]//child::processing-instruction()[false()]//b[/c])[1]/preceding-sibling::node()), '|', count((//ancestor-or-self::f | /*[//t]//child::processing-instruction()[false()]//b[/c])[1]/following-sibling::node()), '|', string((//ancestor-or-self::f | /*[//t]//child::processing-instruction()[false()]//b[/c])[1]))	f|4|3|0|6
+tree.xml	N	((0.25 * 3) mod (0.25 * -1.5))	0
+tree.xml	S	local-name(((//text()[position() != 1])[true()])/node()//parent::processing-instruction()[position() <= last()])	
+tree.xml	S	true()	true
+tree.xml	S	count(((following-sibling::d/child::processing-instruction('p')//e[last() - 1][position() < last() - 1])/preceding::d[false()][/node()[true()][3]/.]/t[true()]/parent::b)[. = 'y'])	0
+tree.xml	N	3	3
+tree.xml	S	concat(name((/child::f[true()][last() - 1]//following-sibling::*[/*/@*][/child::b//following::processing-instruction()[true()]])[not(. = '')]), substring('y', round(7.), number('45')))	
+tree.xml	S	'x' != 'x'	false
+tree.xml	S	count(/c)	0
+tree.xml	N	sum(/child::e[last()]/@x)	0
+tree.xml	S	concat('45', '')	45
+tree.xml	S	lang('en')	false
+tree.xml	S	count((//child::t[2]//parent::d)/child::t | (//d[/preceding-sibling::node()[true()]/.//following-sibling::text()[3]]/descendant::e[ancestor::a[/ancestor-or-self::text()][3]/parent::d[position() <= 2]][position() != last()])/descendant::*)	0
+tree.xml	N	(100 - 1)	99
+tree.xml	S	string(10)	10
+tree.xml	S	not(starts-with('x', '45'))	true
+tree.xml	S	count(/descendant::t/node())	3
+tree.xml	S	concat(name((/descendant::t/node())[1]), '|', count((/descendant::t/node())[1]/ancestor-or-self::node()), '|', count((/descendant::t/node())[1]/preceding-sibling::node()), '|', count((/descendant::t/node())[1]/following-sibling::node()), '|', string((/descendant::t/node())[1]))	a|3|0|2|123x
+tree.xml	S	concat(name((/descendant::t/node())[2]), '|', count((/descendant::t/node())[2]/ancestor-or-self::node()), '|', count((/descendant::t/node())[2]/preceding-sibling::node()), '|', count((/descendant::t/node())[2]/following-sibling::node()), '|', string((/descendant::t/node())[2]))	a|3|1|1|45
+tree.xml	S	concat(name((/descendant::t/node())[3]), '|', count((/descendant::t/node())[3]/ancestor-or-self::node()), '|', count((/descendant::t/node())[3]/preceding-sibling::node()), '|', count((/descendant::t/node())[3]/following-sibling::node()), '|', string((/descendant::t/node())[3]))	e|3|2|0|y6
+tree.xml	N	round(-1)	-1
+tree.xml	S	concat(namespace-uri(//../following::*[false()]), string(/preceding-sibling::comment()[true()]))	
+tree.xml	S	substring-before('', 'x') = '1'	false
+tree.xml	S	count(/processing-instruction()['1' = 'y'])	0
+tree.xml	N	ceiling(1)	1
+tree.xml	S	'x'	x
+tree.xml	S	node()/descendant::e/@* >= name(//*[/*[1][/self::d[false()]/e/descendant-or-self::c[//descendant-or-self::node()[1]/child::processing-instruction('p')[/ancestor-or-self::e]]]//@*][/f//ancestor-or-self::node()[last()]//@*]/ancestor::node()[/self::node()[true()]]//@x)	false
+tree.xml	S	count((child::processing-instruction('p')[false()][position() != last()]/preceding::*[last() - 1][false()])/.//d)	0
+tree.xml	N	sum(/parent::text()/@*)	0
+tree.xml	S	'3'	3
+tree.xml	S	substring-after('', '3') = concat('', '3')	false
+tree.xml	S	count(/f/following::e[(/child::processing-instruction('p')/c[false()] and true())]/@x)	0
+tree.xml	N	(0 + 1)	1
+tree.xml	S	substring(translate(string(-1), 'pnA', '-'), (-.75 - ceiling(100)), count(following-sibling::d/@x))	
+tree.xml	S	((/ancestor-or-self::a[false()]//t/child::e)[1])[not(. = '')] != /self::b[position() < last()]	false
+tree.xml	S	count(//child::c)	5
+tree.xml	S	concat(name((//child::c)[1]), '|', count((//child::c)[1]/ancestor-or-self::node()), '|', count((//child::c)[1]/preceding-sibling::node()), '|', count((//child::c)[1]/following-sibling::node()), '|', string((//child::c)[1]))	c|5|0|1|1
+tree.xml	S	concat(name((//child::c)[2]), '|', count((//child::c)[2]/ancestor-or-self::node()), '|', count((//child::c)[2]/preceding-sibling::node()), '|', count((//child::c)[2]/following-sibling::node()), '|', string((//child::c)[2]))	c|5|1|0|2
+tree.xml	S	concat(name((//child::c)[3]), '|', count((//child::c)[3]/ancestor-or-self::node()), '|', count((//child::c)[3]/preceding-sibling::node()), '|', count((//child::c)[3]/following-sibling::node()), '|', string((//child::c)[3]))	c|5|0|0|3
+tree.xml	S	concat(name((//child::c)[5]), '|', count((//child::c)[5]/ancestor-or-self::node()), '|', count((//child::c)[5]/preceding-sibling::node()), '|', count((//child::c)[5]/following-sibling::node()), '|', string((//child::c)[5]))	c|6|0|0|5
+tree.xml	N	(--1.5 mod (7. div 0.25))	1.5
+tree.xml	S	string(/e[true()][2]/child::processing-instruction('p')[2]/@x[not(. = '')])	
+tree.xml	S	false()	false
+tree.xml	S	count(//.)	26
+tree.xml	S	concat(name((//.)[1]), '|', count((//.)[1]/ancestor-or-self::node()), '|', count((//.)[1]/preceding-sibling::node()), '|', count((//.)[1]/following-sibling::node()), '|', string((//.)[1]))	|1|0|0|123x45y6
+tree.xml	S	concat(name((//.)[2]), '|', count((//.)[2]/ancestor-or-self::node()), '|', count((//.)[2]/preceding-sibling::node()), '|', count((//.)[2]/following-sibling::node()), '|', string((//.)[2]))	t|2|0|0|123x45y6
+tree.xml	S	concat(name((//.)[3]), '|', count((//.)[3]/ancestor-or-self::node()), '|', count((//.)[3]/preceding-sibling::node()), '|', count((//.)[3]/following-sibling::node()), '|', string((//.)[3]))	a|3|0|2|123x
+tree.xml	S	concat(name((//.)[26]), '|', count((//.)[26]/ancestor-or-self::node()), '|', count((//.)[26]/preceding-sibling::node()), '|', count((//.)[26]/following-sibling::node()), '|', string((//.)[26]))	|5|0|0|6
+tree.xml	N	sum(parent::text()[true()][true()])	0
+tree.xml	S	substring(normalize-space(normalize-space('45')), (floor(-1.5) + (0 - 3)))	45
+tree.xml	S	not(normalize-space('2'))	false
+tree.xml	S	count((descendant::c/child::b/f[false()])/child::e[false()]//ancestor::a[3][position() = last()]//ancestor-or-self::a)	0
+tree.xml	N	(sum(//descendant::f//text()) div (0 * 3))	Infinity
+tree.xml	S	string(//..//.//ancestor::*)	123x45y6
+tree.xml	S	contains(name(/preceding-sibling::*//..), normalize-space('45'))	false
+tree.xml	S	count(parent::node()/following-sibling::node() | /descendant::d/preceding::*/@x)	0
+tree.xml	N	sum(/ancestor::node()[true()][true()]//./descendant-or-self::processing-instruction('p')[true()][false()])	0
+tree.xml	S	concat(namespace-uri((f[false()]/.//preceding::b[1][false()])/ancestor-or-self::e[3]/@x), namespace-uri((/./..//.)/../descendant::text()))	
+tree.xml	S	(/parent::f[/a[/../self::c//@x[string-length(.) > 1]]])/child::b = preceding::b/@x | //.//d/@*	false
+tree.xml	S	count((/text())/child::*[position() <= last()]/following::b/@x[position() > 2])	0
+tree.xml	N	(ceiling(1) mod number(/../d))	NaN
+tree.xml	S	substring-after(substring(namespace-uri(/.), sum(t/ancestor-or-self::f[false()][2]), -100), substring-before(translate('y', 'pnA', '-'), '3'))	
+tree.xml	S	/.. < //descendant::e[/preceding::node()]//child::*[false()][false()]	false
+tree.xml	S	count((/child::t | /*[child::a/ancestor-or-self::text()])[. > 2])	0
+tree.xml	N	string-length('3')	1
+tree.xml	S	translate(string(3), ' ', 'xyz')	3
+tree.xml	S	(child::d[2])/f > 7.	false
+tree.xml	S	count((/following-sibling::node())[last()])	0
+tree.xml	N	((0.5 div 0.25) mod round(0))	NaN
+tree.xml	S	substring-before(substring('y', 0), concat('45', '2'))	
+tree.xml	S	substring(string(/preceding::t[2][position() < last()]/.), round(-1.5)) = string(/d[2]//a[position() < last() - 1])	true
+tree.xml	S	count((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)	15
+tree.xml	S	concat(name(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[1]), '|', count(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[1]/ancestor-or-self::node()), '|', count(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[1]/preceding-sibling::node()), '|', count(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[1]/following-sibling::node()), '|', string(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[1]))	t|2|0|0|123x45y6
+tree.xml	S	concat(name(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[2]), '|', count(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[2]/ancestor-or-self::node()), '|', count(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[2]/preceding-sibling::node()), '|', count(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[2]/following-sibling::node()), '|', string(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[2]))	a|3|0|2|123x
+tree.xml	S	concat(name(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[3]), '|', count(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[3]/ancestor-or-self::node()), '|', count(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[3]/preceding-sibling::node()), '|', count(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[3]/following-sibling::node()), '|', string(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[3]))	b|4|0|2|12
+tree.xml	S	concat(name(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[15]), '|', count(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[15]/ancestor-or-self::node()), '|', count(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[15]/preceding-sibling::node()), '|', count(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[15]/following-sibling::node()), '|', string(((/comment()//ancestor::d/child::d[true()][true()])[not(. = '')] | /descendant-or-self::*)[15]))	f|4|3|0|6
+tree.xml	N	2.5	2.5
+tree.xml	S	local-name((/processing-instruction()/self::text()[/preceding::processing-instruction('p')[false()]/node()])[position() > 1])	
+tree.xml	S	('45' = '45' or //child::b = true())	true
+tree.xml	S	count(/preceding::processing-instruction('p'))	0
+tree.xml	N	count(/descendant-or-self::c)	5
+tree.xml	S	'3'	3
+tree.xml	S	sum(//following-sibling::t[true()][true()]//@*) <= /ancestor-or-self::comment()[true()][false()]/*[/ancestor::a/preceding-sibling::t[/c/child::node()[2]/@x]//@x]/*	false
+tree.xml	S	count(/node())	1
+tree.xml	S	concat(name((/node())[1]), '|', count((/node())[1]/ancestor-or-self::node()), '|', count((/node())[1]/preceding-sibling::node()), '|', count((/node())[1]/following-sibling::node()), '|', string((/node())[1]))	t|2|0|0|123x45y6
+tree.xml	N	0.25	0.25
+tree.xml	S	substring(translate('x', 'pnA', 'X'), (7. * 0))	x
+tree.xml	S	substring(namespace-uri(/parent::a), 100, 3) != string(-1)	true
+tree.xml	S	count((a[last() - 1])[. > 2])	0
+tree.xml	N	0.25	0.25
+tree.xml	S	string(count(/a[false()]//@x))	0
+tree.xml	S	contains(substring-after('1', '1'), substring-after('2', 'y'))	true
+tree.xml	S	count(child::e[position() < 1][lang('EN')]/text()//preceding-sibling::t[position() >= 2]//@x[not(. = '')])	0
+tree.xml	N	3	3
+tree.xml	S	substring(substring-before('y', '45'), (7. - 100), sum(preceding-sibling::a))	
+tree.xml	S	10 < /e[ancestor-or-self::*/*][last()]/child::processing-instruction('p')[/.]/ancestor::node()[position() = 2][2] | /node()[true()]	false
+tree.xml	S	count(/descendant-or-self::c//@x)	0
+tree.xml	N	(0.25 * 7.)	1.75
+tree.xml	S	'45'	45
+tree.xml	S	contains('y', 'x')	false
+tree.xml	S	count(child::a[string(//descendant::comment()[last()]/..) = translate('', 'pnA', 'X')]/.)	0
+tree.xml	N	count(/parent::node()[true()][false()]//preceding::node()[*])	0
+tree.xml	S	substring-before(string(/descendant-or-self::text()[2]/child::f//*[position() > last()]/@x[. = 'x']), normalize-space(substring('', 0)))	
+tree.xml	S	0 < ..//descendant-or-self::*/b	false
+tree.xml	S	count(descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())	25
+tree.xml	S	concat(name((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[1]), '|', count((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[1]/ancestor-or-self::node()), '|', count((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[1]/preceding-sibling::node()), '|', count((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[1]/following-sibling::node()), '|', string((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[1]))	t|2|0|0|123x45y6
+tree.xml	S	concat(name((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[2]), '|', count((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[2]/ancestor-or-self::node()), '|', count((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[2]/preceding-sibling::node()), '|', count((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[2]/following-sibling::node()), '|', string((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[2]))	a|3|0|2|123x
+tree.xml	S	concat(name((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[3]), '|', count((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[3]/ancestor-or-self::node()), '|', count((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[3]/preceding-sibling::node()), '|', count((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[3]/following-sibling::node()), '|', string((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[3]))	b|4|0|2|12
+tree.xml	S	concat(name((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[25]), '|', count((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[25]/ancestor-or-self::node()), '|', count((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[25]/preceding-sibling::node()), '|', count((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[25]/following-sibling::node()), '|', string((descendant::node() | /parent::node()[position() <= 2]/ancestor-or-self::comment())[25]))	|5|0|0|6
+tree.xml	N	number('45')	45
+tree.xml	S	string(.//@*)	
+tree.xml	S	2 <= 2.5	true
+tree.xml	S	count((//child::processing-instruction('p')[false()])[. = '3'] | (/descendant-or-self::a/./..)[1])	1
+tree.xml	S	concat(name(((//child::processing-instruction('p')[false()])[. = '3'] | (/descendant-or-self::a/./..)[1])[1]), '|', count(((//child::processing-instruction('p')[false()])[. = '3'] | (/descendant-or-self::a/./..)[1])[1]/ancestor-or-self::node()), '|', count(((//child::processing-instruction('p')[false()])[. = '3'] | (/descendant-or-self::a/./..)[1])[1]/preceding-sibling::node()), '|', count(((//child::processing-instruction('p')[false()])[. = '3'] | (/descendant-or-self::a/./..)[1])[1]/following-sibling::node()), '|', string(((//child::processing-instruction('p')[false()])[. = '3'] | (/descendant-or-self::a/./..)[1])[1]))	t|2|0|0|123x45y6
+tree.xml	N	sum(/./.)	NaN
+tree.xml	S	'2'	2
+tree.xml	S	string(/child::b/descendant::text() | /ancestor::c[1]//a) = normalize-space(string(ancestor::*//ancestor-or-self::node()[/parent::c]))	true
+tree.xml	S	count((/ancestor::e/comment())[string-length(.) > 1])	0
+tree.xml	N	2	2
+tree.xml	S	substring(string(2), (.75 - -1.5), -1)	
+tree.xml	S	(sum(/parent::e) div (0 div 1)) >= floor(10)	false
+tree.xml	S	count(//following-sibling::text())	2
+tree.xml	S	concat(name((//following-sibling::text())[1]), '|', count((//following-sibling::text())[1]/ancestor-or-self::node()), '|', count((//following-sibling::text())[1]/preceding-sibling::node()), '|', count((//following-sibling::text())[1]/following-sibling::node()), '|', string((//following-sibling::text())[1]))	|4|2|0|x
+tree.xml	S	concat(name((//following-sibling::text())[2]), '|', count((//following-sibling::text())[2]/ancestor-or-self::node()), '|', count((//following-sibling::text())[2]/preceding-sibling::node()), '|', count((//following-sibling::text())[2]/following-sibling::node()), '|', string((//following-sibling::text())[2]))	|4|2|1|y
+tree.xml	N	(0 - 1)	-1
+tree.xml	S	substring(substring('x', 3), 3)	
+tree.xml	S	(100 * 0.5) < 1	false
+tree.xml	S	count(//preceding-sibling::text()[//ancestor::a[3] != /. | /child::e//preceding::comment()//@*]/node()[/self::e])	0
+tree.xml	N	100	100
+tree.xml	S	string(-1)	-1
+tree.xml	S	/f | /comment()//../@x != ''	false
+tree.xml	S	count(/../self::* | //preceding::d/text()[false()][position() < last() - 1])	0
+tree.xml	N	number(substring-after('x', 'x'))	NaN
+tree.xml	S	string(((/text()[false()])/self::c[last() - 1][true()])[1])	
+tree.xml	S	string(0) >= ../parent::processing-instruction('p') | /./ancestor::t[position() != 2]	false
+tree.xml	S	count((/../child::c[position() >= 2]/following::d)[position() = last()])	0
+tree.xml	N	3	3
+tree.xml	S	concat('', normalize-space('y'))	y
+tree.xml	S	lang('en')	false
+tree.xml	S	count(((/child::t)/self::d[false()])[last()])	0
+tree.xml	N	ceiling(10)	10
+tree.xml	S	string(3)	3
+tree.xml	S	(starts-with(concat('x', 'y'), '') or /descendant::node()/preceding::b[/./e][last() - 1]/following-sibling::c)	true
+tree.xml	S	count(//child::c)	5
+tree.xml	S	concat(name((//child::c)[1]), '|', count((//child::c)[1]/ancestor-or-self::node()), '|', count((//child::c)[1]/preceding-sibling::node()), '|', count((//child::c)[1]/following-sibling::node()), '|', string((//child::c)[1]))	c|5|0|1|1
+tree.xml	S	concat(name((//child::c)[2]), '|', count((//child::c)[2]/ancestor-or-self::node()), '|', count((//child::c)[2]/preceding-sibling::node()), '|', count((//child::c)[2]/following-sibling::node()), '|', string((//child::c)[2]))	c|5|1|0|2
+tree.xml	S	concat(name((//child::c)[3]), '|', count((//child::c)[3]/ancestor-or-self::node()), '|', count((//child::c)[3]/preceding-sibling::node()), '|', count((//child::c)[3]/following-sibling::node()), '|', string((//child::c)[3]))	c|5|0|0|3
+tree.xml	S	concat(name((//child::c)[5]), '|', count((//child::c)[5]/ancestor-or-self::node()), '|', count((//child::c)[5]/preceding-sibling::node()), '|', count((//child::c)[5]/following-sibling::node()), '|', string((//child::c)[5]))	c|6|0|0|5
+tree.xml	N	1	1
+tree.xml	S	'45'	45
+tree.xml	S	0.25 > .75	false
+tree.xml	S	count(//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())	16
+tree.xml	S	concat(name((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[1]), '|', count((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[1]/ancestor-or-self::node()), '|', count((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[1]/preceding-sibling::node()), '|', count((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[1]/following-sibling::node()), '|', string((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[1]))	b|4|0|2|12
+tree.xml	S	concat(name((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[2]), '|', count((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[2]/ancestor-or-self::node()), '|', count((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[2]/preceding-sibling::node()), '|', count((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[2]/following-sibling::node()), '|', string((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[2]))	c|5|0|1|1
+tree.xml	S	concat(name((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[3]), '|', count((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[3]/ancestor-or-self::node()), '|', count((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[3]/preceding-sibling::node()), '|', count((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[3]/following-sibling::node()), '|', string((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[3]))	|6|0|0|1
+tree.xml	S	concat(name((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[16]), '|', count((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[16]/ancestor-or-self::node()), '|', count((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[16]/preceding-sibling::node()), '|', count((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[16]/following-sibling::node()), '|', string((//ancestor::c/..//text()[false()] | //self::*/preceding::*//node())[16]))	|7|0|0|5
+tree.xml	N	-(0 - .75)	0.75
+tree.xml	S	string((/child::*[//./child::node()[true()][true()]]/text())[last()])	
+tree.xml	S	true()	true
+tree.xml	S	count((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)	4
+tree.xml	S	concat(name(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[1]), '|', count(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[1]/ancestor-or-self::node()), '|', count(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[1]/preceding-sibling::node()), '|', count(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[1]/following-sibling::node()), '|', string(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[1]))	c|5|1|0|2
+tree.xml	S	concat(name(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[2]), '|', count(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[2]/ancestor-or-self::node()), '|', count(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[2]/preceding-sibling::node()), '|', count(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[2]/following-sibling::node()), '|', string(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[2]))	c|5|0|0|3
+tree.xml	S	concat(name(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[3]), '|', count(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[3]/ancestor-or-self::node()), '|', count(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[3]/preceding-sibling::node()), '|', count(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[3]/following-sibling::node()), '|', string(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[3]))	c|5|0|1|4
+tree.xml	S	concat(name(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[4]), '|', count(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[4]/ancestor-or-self::node()), '|', count(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[4]/preceding-sibling::node()), '|', count(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[4]/following-sibling::node()), '|', string(((/ancestor-or-self::*[*[last()]/ancestor::e[3]]//.)[last() - 1] | self::b[last()][position() >= last() - 1] | //following::c)[4]))	c|6|0|0|5
+tree.xml	N	number((/following-sibling::a[false()]/child::c/b)[. > 2])	NaN
+tree.xml	S	string(string-length('3'))	1
+tree.xml	S	string(//child::e/preceding-sibling::b/child::a[false()]//@x) = substring-after('3', '3')	true
+tree.xml	S	count(/following-sibling::node() | ((c[position() > last() - 1][false()]/b[false()]//following::t)[string-length(.) > 1])[last() - 1])	0
+tree.xml	N	(floor(100) - (3 - 1))	98
+tree.xml	S	'3'	3
+tree.xml	S	(/text()[true()][/child::comment()[position() != 2][true()]]/descendant::*)/child::c[3]/descendant-or-self::t[position() != last()] <= boolean(not('x'))	true
+tree.xml	S	count((./parent::a[last()][1])[. > 2])	0
+tree.xml	N	(3 mod .75)	0
+tree.xml	S	local-name(//preceding::t[7. <= 100])	
+tree.xml	S	namespace-uri(/child::c[false()] | child::a[3]/parent::node()/@x) = substring-before(normalize-space('y'), namespace-uri(parent::d[position() != 1]/.))	true
+tree.xml	S	count((descendant::comment()[true()][1]/descendant::processing-instruction()[false()][false()] | //node() | /f[2][3])/processing-instruction()//*)	0
+tree.xml	N	0.5	0.5
+tree.xml	S	'1'	1
+tree.xml	S	'y' != 'y'	false
+tree.xml	S	count(child::f)	0
+tree.xml	N	number(/descendant::node()[true()]/@x)	NaN
+tree.xml	S	translate(string(/..), 'e1', 'X')	
+tree.xml	S	'x' != ''	true
+tree.xml	S	count((/..)[position() > last() - 1])	0
+tree.xml	N	(1 - 0)	1
+tree.xml	S	string(1)	1
+tree.xml	S	not(.75)	false

@@ -1,0 +1,7 @@
+<root xmlns="urn:default" xmlns:a="urn:a" xmlns:b="urn:b" b:flag="yes" id="r">
+  <item a:kind="x" n="1">one<a:part>p1</a:part><b:part>p2</b:part></item>
+  <a:item n="2" kind="y"><part>p3</part>two</a:item>
+  <item n="3" xmlns:a="urn:a2"><a:part a:kind="z">p4</a:part>three</item>
+  <b:list><b:entry>e1</b:entry><b:entry>e2</b:entry><entry>e3</entry></b:list>
+  mixed <em>text</em> tail
+</root>

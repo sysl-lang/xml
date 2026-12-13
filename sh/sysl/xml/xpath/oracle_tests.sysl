@@ -1,0 +1,122 @@
+module sh.sysl.xml.xpath
+
+@tests
+
+import sysl.buf.{Buf, buf}
+import sysl.container.{Map, map}
+import sysl.fs.read_bytes
+import sysl.text.{parse_real, split, str_builder}
+import sh.sysl.xml.{Tree, parse, text_of}
+
+// The oracle: `tests/xpath/oracle.txt` holds random expressions over the three documents beside it,
+// each with the value libxml2 (MIT) gave it, written once by `tests/xpath_oracle.py` and checked in.
+// Every one must come out the same here: strings exactly, numbers within libxml2's 15 significant
+// digits. The generator's docstring says which corners it stays away from, where libxml2 2.9 departs
+// from the Recommendation; the hand tests cover those.
+
+private xpath_dir() -> string
+    val here = __FILE__
+    val cut = here.last_index_of("/sh/sysl/xml/").expect("this file sits under sh/sysl/xml")
+
+    s"${here[0..<cut]}/tests/xpath"
+
+private read_text(name: string) -> string = text_of(read_bytes(s"${xpath_dir()}/$name").unwrap()).unwrap()
+
+private unesc(s: string) -> string
+    var sb = str_builder()
+    val b = s.bytes
+    var i: usize = 0
+
+    while i < b.len
+        if b[i] == u8('\\') && i + 1 < b.len
+            val c = b[i + 1]
+
+            if c == u8('n') then sb.push("\n")
+            else if c == u8('t') then sb.push("\t")
+            else if c == u8('r') then sb.push("\r")
+            else sb.push("\\")
+            i += 2
+        else
+            val from = i
+
+            while i < b.len && b[i] != u8('\\')
+                i += 1
+            sb.push(s[from..<i])
+
+    sb.finish()
+
+/** libxml2's writing of a number, read back: its three names, or a decimal, possibly in exponent form. */
+private libxml2_number(s: string) -> real =
+    if s == "NaN" then real.nan
+    else if s == "Infinity" then real.infinity
+    else if s == "-Infinity" then -real.infinity
+    else parse_real(s).unwrap()
+
+private close_enough(a: real, b: real) -> bool
+    if a.is_nan() || b.is_nan() then return a.is_nan() && b.is_nan()
+    if a == b then return true
+
+    val scale = if a.abs() > b.abs() then a.abs() else b.abs()
+
+    (a - b).abs() <= scale * 1.0e-13
+
+private oracle_ns() -> Map[string, string]
+    var m = map[string, string]()
+    m.put("d", "urn:default")
+    m.put("a", "urn:a")
+    m.put("b", "urn:b")
+    m.put("a2", "urn:a2")
+    m
+
+@test("every random expression libxml2 answered is answered the same here")
+the_oracle_agrees()
+    var docs = map[string, Tree]()
+
+    for name in ["library.xml", "names.xml", "tree.xml"]
+        docs.put(name, parse(read_text(name)).unwrap())
+
+    val ns = oracle_ns()
+    var probes: usize = 0
+    var numbers: usize = 0
+    var nonempty: usize = 0
+    var wrong: usize = 0
+
+    for line in split(read_text("oracle.txt"), "\n")
+        if line.len == 0 then continue
+
+        val f = split(line, "\t")
+
+        assert_eq(f.len, 4)
+
+        val t = docs.get(f[0]).unwrap()
+        val expr = unesc(f[2])
+        val want = unesc(f[3])
+        val x = compile(expr, ns) match
+            Ok(x) -> x
+            Err(e) ->
+                println(s"does not compile: $expr -- ${e.reason}: ${e.message}")
+                wrong += 1
+                continue
+
+        probes += 1
+
+        if f[1] == "N"
+            numbers += 1
+
+            val got = x.eval_number(t, 0).unwrap()
+
+            if !close_enough(got, libxml2_number(want))
+                if wrong < 25 then println(s"$expr\n  libxml2: $want\n  here:    ${number_to_string(got)}")
+                wrong += 1
+        else
+            val got = x.eval_string(t, 0).unwrap()
+
+            if want != "0" && want.len > 0 && want != "false" then nonempty += 1
+            if got != want
+                if wrong < 25 then println(s"$expr\n  libxml2: '$want'\n  here:    '$got'")
+                wrong += 1
+
+    assert_eq(wrong, 0)
+    assert_eq(probes, 1174)
+    assert(numbers > 150)
+    assert(nonempty > 400)

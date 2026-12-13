@@ -1,0 +1,307 @@
+module sh.sysl.xml.xpath
+
+@tests
+
+import sysl.buf.{Buf, buf}
+import sysl.container.{Map, map}
+import sysl.text.{StrBuilder, str_builder}
+
+// The lexer and the parser: each production, each of §3.7's disambiguation rules and each refusal
+// reason. A compiled expression is printed back fully parenthesised, every abbreviation expanded, so
+// a test reads what the parser understood.
+
+private show_test(t: NodeTest) -> string = t match
+    AnyName -> "*"
+    NsName(ns) -> s"{$ns}*"
+    QName(ns, local) -> if ns.len == 0 then local else s"{$ns}$local"
+    AnyNode -> "node()"
+    TextTest -> "text()"
+    CommentTest -> "comment()"
+    PiTest(has, target) -> if has then s"processing-instruction('$target')" else "processing-instruction()"
+
+private axis_text(a: Axis) -> string = a match
+    ChildAxis -> "child"
+    DescendantAxis -> "descendant"
+    DescendantOrSelfAxis -> "descendant-or-self"
+    ParentAxis -> "parent"
+    AncestorAxis -> "ancestor"
+    AncestorOrSelfAxis -> "ancestor-or-self"
+    FollowingSiblingAxis -> "following-sibling"
+    PrecedingSiblingAxis -> "preceding-sibling"
+    FollowingAxis -> "following"
+    PrecedingAxis -> "preceding"
+    AttributeAxis -> "attribute"
+    NamespaceAxis -> "namespace"
+    SelfAxis -> "self"
+
+private show_preds(x: XPath, preds: Buf[usize], sb: *StrBuilder)
+    for p in preds
+        sb.push("[")
+        show_expr(x, p, sb)
+        sb.push("]")
+
+private show_expr(x: XPath, e: usize, sb: *StrBuilder)
+    x.exprs[e] match
+        Binary(op, l, r) ->
+            sb.push("(")
+            show_expr(x, l, sb)
+            sb.push(s" $op ")
+            show_expr(x, r, sb)
+            sb.push(")")
+        Negate(a) ->
+            sb.push("-(")
+            show_expr(x, a, sb)
+            sb.push(")")
+        Literal(s) -> sb.push(s"'$s'")
+        Number(n) -> sb.push(number_to_string(n))
+        VarRef(name) -> sb.push("$" + name)
+        Call(f, args) ->
+            sb.push(s"$f(")
+            for i in 0..<args.len()
+                if i > 0 then sb.push(", ")
+                show_expr(x, args[i], sb)
+            sb.push(")")
+        Path(filter, absolute, steps) ->
+            if filter != NO_EXPR then show_expr(x, filter, sb)
+            if absolute && steps.len() == 0 then sb.push("/")
+
+            for i in 0..<steps.len()
+                if i > 0 || absolute || filter != NO_EXPR then sb.push("/")
+                sb.push(s"${axis_text(steps[i].axis)}::${show_test(steps[i].test)}")
+                show_preds(x, steps[i].preds, sb)
+        Filter(p, preds) ->
+            sb.push("filter(")
+            show_expr(x, p, sb)
+            sb.push(")")
+            show_preds(x, preds, sb)
+
+private[xpath] parsed(expr: string) -> string = compile(expr) match
+    Ok(x) ->
+        var sb = str_builder()
+        show_expr(x, x.root, &sb)
+        sb.finish()
+    Err(e) -> s"error ${e.reason}@${e.offset}"
+
+private[xpath] reason(expr: string) -> string = compile(expr) match
+    Ok(_) -> "ok"
+    Err(e) -> e.reason
+
+private nsmap() -> Map[string, string]
+    var m = map[string, string]()
+    m.put("p", "urn:p")
+    m.put("q", "urn:q")
+    m
+
+private parsed_ns(expr: string) -> string = compile(expr, nsmap()) match
+    Ok(x) ->
+        var sb = str_builder()
+        show_expr(x, x.root, &sb)
+        sb.finish()
+    Err(e) -> s"error ${e.reason}@${e.offset}"
+
+// -- location paths, unabbreviated and abbreviated (§2.5's examples) -----------------------------------
+
+@test
+a_name_is_a_child_step()
+    assert_eq(parsed("para"), "child::para")
+
+@test
+the_abbreviations_expand_as_section_2_5_says()
+    assert_eq(parsed("*"), "child::*")
+    assert_eq(parsed("text()"), "child::text()")
+    assert_eq(parsed("@name"), "attribute::name")
+    assert_eq(parsed("@*"), "attribute::*")
+    assert_eq(parsed("para[1]"), "child::para[1]")
+    assert_eq(parsed("para[last()]"), "child::para[last()]")
+    assert_eq(parsed("*/para"), "child::*/child::para")
+    assert_eq(parsed("/doc/chapter[5]/section[2]"), "/child::doc/child::chapter[5]/child::section[2]")
+    assert_eq(parsed("chapter//para"), "child::chapter/descendant-or-self::node()/child::para")
+    assert_eq(parsed("//para"), "/descendant-or-self::node()/child::para")
+    assert_eq(parsed("//olist/item"), "/descendant-or-self::node()/child::olist/child::item")
+    assert_eq(parsed("."), "self::node()")
+    assert_eq(parsed(".//para"), "self::node()/descendant-or-self::node()/child::para")
+    assert_eq(parsed(".."), "parent::node()")
+    assert_eq(parsed("../@lang"), "parent::node()/attribute::lang")
+    assert_eq(parsed("para[@type=\"warning\"]"), "child::para[(attribute::type = 'warning')]")
+    assert_eq(parsed("para[@type=\"warning\"][5]"), "child::para[(attribute::type = 'warning')][5]")
+    assert_eq(parsed("para[5][@type=\"warning\"]"), "child::para[5][(attribute::type = 'warning')]")
+    assert_eq(parsed("chapter[title=\"Introduction\"]"), "child::chapter[(child::title = 'Introduction')]")
+    assert_eq(parsed("chapter[title]"), "child::chapter[child::title]")
+    assert_eq(parsed("employee[@secretary and @assistant]"),
+        "child::employee[(attribute::secretary and attribute::assistant)]")
+
+@test
+every_axis_name_parses()
+    for a in ["child", "descendant", "descendant-or-self", "parent", "ancestor", "ancestor-or-self",
+            "following-sibling", "preceding-sibling", "following", "preceding", "attribute", "namespace", "self"]
+        assert_eq(parsed(s"$a::x"), s"$a::x")
+
+@test
+the_unabbreviated_examples_of_section_2_5_parse()
+    assert_eq(parsed("child::*/child::para"), "child::*/child::para")
+    assert_eq(parsed("/descendant::olist/child::item"), "/descendant::olist/child::item")
+    assert_eq(parsed("child::para[position()=1]"), "child::para[(position() = 1)]")
+    assert_eq(parsed("child::para[position()=last()-1]"), "child::para[(position() = (last() - 1))]")
+    assert_eq(parsed("child::para[position()>1]"), "child::para[(position() > 1)]")
+    assert_eq(parsed("following-sibling::chapter[position()=1]"), "following-sibling::chapter[(position() = 1)]")
+    assert_eq(parsed("/child::doc/child::chapter[position()=5]/child::section[position()=2]"),
+        "/child::doc/child::chapter[(position() = 5)]/child::section[(position() = 2)]")
+    assert_eq(parsed("child::chapter[child::title='Introduction']"), "child::chapter[(child::title = 'Introduction')]")
+    assert_eq(parsed("child::*[self::chapter or self::appendix][position()=last()]"),
+        "child::*[(self::chapter or self::appendix)][(position() = last())]")
+
+@test
+node_tests_of_every_kind_parse()
+    assert_eq(parsed("node()"), "child::node()")
+    assert_eq(parsed("comment()"), "child::comment()")
+    assert_eq(parsed("processing-instruction()"), "child::processing-instruction()")
+    assert_eq(parsed("processing-instruction('t')"), "child::processing-instruction('t')")
+    assert_eq(parsed("processing-instruction ( \"t\" )"), "child::processing-instruction('t')")
+
+@test
+a_lone_slash_is_the_root()
+    assert_eq(parsed("/"), "/")
+    assert_eq(parsed("/ | /a"), "(/ | /child::a)")
+
+@test
+prefixes_resolve_through_the_namespace_map()
+    assert_eq(parsed_ns("p:a/q:*/@p:b"), "child::{urn:p}a/child::{urn:q}*/attribute::{urn:p}b")
+    assert_eq(parsed_ns("$p:v"), "${urn:p}v")
+    assert_eq(parsed("xml:lang"), "child::{http://www.w3.org/XML/1998/namespace}lang")
+
+@test
+an_undeclared_prefix_is_refused_where_it_stands()
+    assert_eq(parsed("a/z:b"), "error prefix@2")
+    assert_eq(parsed("$z:v"), "error prefix@0")
+    assert_eq(parsed("z:*"), "error prefix@0")
+    assert_eq(parsed("z:f()"), "error prefix@0")
+
+// -- expressions ----------------------------------------------------------------------------------
+
+@test
+operators_bind_as_the_grammar_nests_them()
+    assert_eq(parsed("1 or 2 and 3"), "(1 or (2 and 3))")
+    assert_eq(parsed("1 = 2 < 3"), "(1 = (2 < 3))")
+    assert_eq(parsed("1 != 2 = 3"), "((1 != 2) = 3)")
+    assert_eq(parsed("1 + 2 * 3"), "(1 + (2 * 3))")
+    assert_eq(parsed("1 - 2 - 3"), "((1 - 2) - 3)")
+    assert_eq(parsed("6 div 2 mod 4"), "((6 div 2) mod 4)")
+    assert_eq(parsed("1 <= 2 >= 3 > 4"), "(((1 <= 2) >= 3) > 4)")
+    assert_eq(parsed("-1 + -a | b"), "(-(1) + -((child::a | child::b)))")
+    assert_eq(parsed("--1"), "-(-(1))")
+    assert_eq(parsed("a|b|c"), "((child::a | child::b) | child::c)")
+
+@test
+filter_expressions_take_predicates_and_paths()
+    assert_eq(parsed("$x[1]"), "filter($x)[1]")
+    assert_eq(parsed("$x/a"), "$x/child::a")
+    assert_eq(parsed("$x//a"), "$x/descendant-or-self::node()/child::a")
+    assert_eq(parsed("(a|b)[2]/c"), "filter((child::a | child::b))[2]/child::c")
+    assert_eq(parsed("id('x')/a"), "id('x')/child::a")
+    assert_eq(parsed("'lit'"), "'lit'")
+    assert_eq(parsed("\"it's\""), "'it's'")
+
+@test
+numbers_read_every_form_the_grammar_has()
+    assert_eq(parsed("12"), "12")
+    assert_eq(parsed("12.5"), "12.5")
+    assert_eq(parsed("12."), "12")
+    assert_eq(parsed(".5"), "0.5")
+    assert_eq(parsed("0.1"), "0.1")
+    assert_eq(parsed("007"), "7")
+
+// -- §3.7's disambiguation rules ------------------------------------------------------------------
+
+@test
+a_star_after_an_operand_multiplies()
+    assert_eq(parsed("2*3"), "(2 * 3)")
+    assert_eq(parsed("a*b"), "(child::a * child::b)")
+    assert_eq(parsed("* * *"), "(child::* * child::*)")
+    assert_eq(parsed("a/*"), "child::a/child::*")
+    assert_eq(parsed("(*)"), "child::*")
+    assert_eq(parsed("@*"), "attribute::*")
+
+@test
+an_operator_name_after_an_operand_is_an_operator()
+    assert_eq(parsed("and and and"), "(child::and and child::and)")
+    assert_eq(parsed("div div div"), "(child::div div child::div)")
+    assert_eq(parsed("mod mod mod"), "(child::mod mod child::mod)")
+    assert_eq(parsed("or or or"), "(child::or or child::or)")
+    assert_eq(parsed("a[div]"), "child::a[child::div]")
+
+@test
+a_name_before_a_parenthesis_is_a_function_or_node_type()
+    assert_eq(parsed("count (a)"), "count(child::a)")
+    assert_eq(parsed("text ()"), "child::text()")
+    assert_eq(parsed("text"), "child::text")
+    assert_eq(parsed("node"), "child::node")
+    assert_eq(parsed("child::text()"), "child::text()")
+
+@test
+a_name_before_double_colon_is_an_axis()
+    assert_eq(parsed("child :: a"), "child::a")
+    assert_eq(parsed("child"), "child::child")
+    assert_eq(parsed("child::child"), "child::child")
+
+// -- refusals -------------------------------------------------------------------------------------
+
+@test
+each_compile_reason_is_reached()
+    assert_eq(parsed(""), "error empty@0")
+    assert_eq(parsed("   "), "error empty@0")
+    assert_eq(parsed("a # b"), "error char@2")
+    assert_eq(parsed("a ! b"), "error char@2")
+    assert_eq(parsed("a : b"), "error char@2")
+    assert_eq(parsed("'abc"), "error literal@0")
+    assert_eq(parsed("a:"), "error name@1")
+    assert_eq(parsed("a:1"), "error name@1")
+    assert_eq(parsed("$"), "error name@0")
+    assert_eq(parsed("$ x"), "error name@0")
+    assert_eq(parsed("sideways::a"), "error axis@0")
+    assert_eq(parsed("p:child::a"), "error axis@0")
+    assert_eq(parsed("a foo b"), "error operator@2")
+    assert_eq(parsed("1 2"), "error syntax@2")
+    assert_eq(parsed("a/"), "error syntax@2")
+    assert_eq(parsed("a["), "error syntax@2")
+    assert_eq(parsed("a[1"), "error syntax@3")
+    assert_eq(parsed("f(1)"), "error function@0")
+    assert_eq(parsed("count()"), "error arity@0")
+    assert_eq(parsed("count(a, b)"), "error arity@0")
+    assert_eq(parsed("concat('a')"), "error arity@0")
+    assert_eq(parsed("substring('a', 1, 2, 3)"), "error arity@0")
+    assert_eq(parsed("true(1)"), "error arity@0")
+
+@test
+grammar_holes_are_syntax_errors()
+    assert_eq(reason("()"), "syntax")
+    assert_eq(reason("a[]"), "syntax")
+    assert_eq(reason("@"), "syntax")
+    assert_eq(reason("child::"), "syntax")
+    assert_eq(reason("//"), "syntax")
+    assert_eq(reason("a//"), "syntax")
+    assert_eq(reason("1 +"), "syntax")
+    assert_eq(reason("count(a"), "syntax")
+    assert_eq(reason("count(a,"), "syntax")
+    assert_eq(reason("a)"), "syntax")
+    assert_eq(reason("@."), "syntax")
+    assert_eq(reason("processing-instruction(1)"), "syntax")
+    assert_eq(reason("text('x')"), "syntax")
+    assert_eq(reason("/ /"), "syntax")
+    assert_eq(reason("a | "), "syntax")
+    assert_eq(reason(","), "syntax")
+
+@test
+the_error_offset_points_at_the_bad_token_and_displays()
+    assert_eq(compile("a and ) b").unwrap_err().reason, "operator")
+
+    val e = compile("a and )").unwrap_err()
+    assert_eq(e.reason, "syntax")
+    assert_eq(e.offset, 6)
+    assert_eq(s"$e", "6: expected an expression, found ')'")
+    assert_eq(compile("a[1").unwrap_err().message, "expected ']', found the end of the expression")
+
+@test
+whitespace_is_allowed_between_tokens_only()
+    assert_eq(parsed(" \t\r\na \n/ b "), "child::a/child::b")
+    assert_eq(parsed("a / / b"), "error syntax@4")
+    assert_eq(parsed("p :a"), "error char@2")

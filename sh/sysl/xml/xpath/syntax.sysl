@@ -1,0 +1,625 @@
+module sh.sysl.xml.xpath
+
+import sysl.buf.{Buf, buf}
+import sysl.container.{Map, map}
+import sysl.text.parse_real
+import sh.sysl.xml.{Tree, XML_NS, NAME_START, NAME_CHAR, wide_name_start, wide_name_char}
+import sh.sysl.parsing.{ByteSet, Scanner, Spanned, Span, Tokens, byte_set_of, scanner_of}
+
+// XPath 1.0 (W3C Recommendation, 16 November 1999): the expression language, read into a tree of
+// expressions held by index. The lexer follows §3.7, including its three rules for telling an
+// operator name from a name test, a node type or function name from an element name, and an axis
+// name from either; the parser follows the grammar of §2 and §3 production for production. Every
+// prefix a name test, a variable or a function name carries is resolved here, against the namespace
+// map the caller hands `compile`, so an expression that names an undeclared prefix never compiles.
+
+/** The index no expression has: a path that starts at a location step rather than a filter. */
+const NO_EXPR: usize = 0xffffffffffffffff
+
+/** What was wrong with an expression, compiling it or evaluating it.
+ *
+ * **`reason` is one stable word**, for a caller to match on: compiling gives `empty` (no tokens at
+ * all), `char` (a character no token begins with), `literal` (a string literal not closed), `name` (a
+ * malformed qualified name, `a:` or `a:1`), `axis` (an axis name XPath does not have), `operator` (a
+ * name where an operator must stand, other than `and`, `or`, `div` and `mod`), `syntax` (a token where
+ * the grammar has no place for it, or the end where it needs more), `function` (a function the core
+ * library does not have), `arity` (the wrong number of arguments for one it does) and `prefix` (a
+ * prefix the namespace map does not bind). Evaluating gives `variable` (a variable the caller did not
+ * bind), `type` (a value that is not a node-set where XPath requires one: a path step after it, a
+ * predicate on it, `|`, or the argument of `count`, `sum`, `local-name`, `namespace-uri` and `name`)
+ * and `context` (a context node the tree does not have). `offset` is the byte of the expression the
+ * fault is at; `message` is for people and may change wording.
+ */
+struct XPathError derives Eq
+    reason: string
+    message: string
+    offset: usize
+
+impl Display for XPathError
+    display(self, out: *Writer, fmt: FormatSpec) = display_str(s"${self.offset}: ${self.message}", out, fmt)
+
+/** The thirteen axes of §2.2. */
+enum Axis
+    ChildAxis
+    DescendantAxis
+    DescendantOrSelfAxis
+    ParentAxis
+    AncestorAxis
+    AncestorOrSelfAxis
+    FollowingSiblingAxis
+    PrecedingSiblingAxis
+    FollowingAxis
+    PrecedingAxis
+    AttributeAxis
+    NamespaceAxis
+    SelfAxis
+
+/** A node test (§2.3), its prefix already resolved: `*`, `p:*` (any name in one namespace), a name in
+ * a namespace ("" for none), `node()`, `text()`, `comment()`, and `processing-instruction()` with or
+ * without the target literal.
+ */
+enum NodeTest
+    AnyName
+    NsName(ns: string)
+    QName(ns: string, local: string)
+    AnyNode
+    TextTest
+    CommentTest
+    PiTest(has_target: bool, target: string)
+
+/** One location step: an axis, a node test and the predicates in order. */
+struct Step
+    axis: Axis
+    test: NodeTest
+    preds: Buf[usize]
+
+/** An expression. Operands are indices into the compiled expression's `exprs`.
+ *
+ * `Binary`'s `op` is the operator as written: `or`, `and`, `=`, `!=`, `<`, `<=`, `>`, `>=`, `+`, `-`,
+ * `*`, `div`, `mod`, or `|` for a union. A variable's `name` is its expanded name in Clark notation,
+ * `{uri}local`, or `local` alone when it has no prefix. A `Path` starts from a filter expression, or
+ * where `filter` is `NO_EXPR`, from the root (`absolute`) or the context node.
+ */
+enum Expr
+    Binary(op: string, l: usize, r: usize)
+    Negate(e: usize)
+    Literal(s: string)
+    Number(n: real)
+    VarRef(name: string)
+    Call(f: string, args: Buf[usize])
+    Path(filter: usize, absolute: bool, steps: Buf[Step])
+    Filter(primary: usize, preds: Buf[usize])
+
+/** A compiled XPath expression: the text it was compiled from, and its expressions, `root` the
+ * outermost, with the byte each one starts at in `starts`. Evaluate it with `eval`, as many times and
+ * against as many trees as wanted.
+ */
+struct XPath
+    source: string
+    exprs: Buf[Expr]
+    starts: Buf[usize]
+    root: usize
+
+    /** The expression's value with `context` as the context node, at position 1 of 1, and `vars` as
+     * the variable bindings, keyed by expanded name: `local`, or `{uri}local` for a prefixed one.
+     */
+    eval(self, tree: Tree, context: usize, vars: Map[string, XPathValue] = no_vars()) -> Result[XPathValue, XPathError]
+        if context >= tree.len() then return Err(XPathError("context", s"the tree has no node $context", 0))
+        self.eval_at(tree, tree_node(run_start(tree, context)), vars)
+
+    /** `eval` with any XPath node as the context, an attribute or namespace node among them. */
+    eval_at(self, tree: Tree, context: XNode, vars: Map[string, XPathValue] = no_vars()) -> Result[XPathValue, XPathError] =
+        evaluate(self, tree, context, vars)
+
+    /** The node-set the expression selects; `type` if its value is of another type. */
+    select(self, tree: Tree, context: usize, vars: Map[string, XPathValue] = no_vars()) -> Result[Buf[XNode], XPathError] =
+        self.eval(tree, context, vars)? match
+            NodeSet(ns) -> Ok(ns)
+            _ -> Err(XPathError("type", "the expression's value is not a node-set", 0))
+
+    /** The expression's value converted with `string()`. */
+    eval_string(self, tree: Tree, context: usize, vars: Map[string, XPathValue] = no_vars()) -> Result[string, XPathError] =
+        Ok(string_of(tree, self.eval(tree, context, vars)?))
+
+    /** The expression's value converted with `number()`. */
+    eval_number(self, tree: Tree, context: usize, vars: Map[string, XPathValue] = no_vars()) -> Result[real, XPathError] =
+        Ok(number_of(tree, self.eval(tree, context, vars)?))
+
+    /** The expression's value converted with `boolean()`. */
+    eval_boolean(self, tree: Tree, context: usize, vars: Map[string, XPathValue] = no_vars()) -> Result[bool, XPathError] =
+        Ok(boolean_of(self.eval(tree, context, vars)?))
+end XPath
+
+// -- tokens -------------------------------------------------------------------------------------------
+
+/** A token of §3.7's `ExprToken`. `Sym` is every punctuation mark and operator, the operator names and
+ * the multiply operator `*` among them; a name test's `local` is `*` for a wildcard.
+ */
+enum Tok
+    Sym(s: string)
+    NameTok(prefix: string, local: string)
+    NodeTypeTok(name: string)
+    FuncTok(prefix: string, local: string)
+    AxisTok(name: string)
+    LitTok(s: string)
+    NumTok(n: real)
+    VarTok(prefix: string, local: string)
+
+private val NC_START: ByteSet = NAME_START.without(byte_set_of(":"))
+
+private val NC_CHAR: ByteSet = NAME_CHAR.without(byte_set_of(":"))
+
+/** XPath's whitespace, production [39]: space, tab, carriage return and newline, and nothing else. */
+private[xpath] is_xpath_space(c: u8) -> bool = c == 32 || c == 9 || c == 13 || c == 10
+
+private is_digit_byte(c: u8) -> bool = c >= u8('0') && c <= u8('9')
+
+private is_operator(s: string) -> bool =
+    s == "and" || s == "or" || s == "mod" || s == "div" || s == "*" || s == "/" || s == "//" || s == "|" ||
+        s == "+" || s == "-" || s == "=" || s == "!=" || s == "<" || s == "<=" || s == ">" || s == ">="
+
+/** Whether the next token is in operator position (§3.7's first rule): there is a preceding token and
+ * it is not `@`, `::`, `(`, `[`, `,` or an operator.
+ */
+private operator_position(toks: Buf[Spanned[Tok]]) -> bool
+    if toks.len() == 0 then return false
+
+    toks[toks.len() - 1].value match
+        Sym(s) -> !(s == "@" || s == "::" || s == "(" || s == "[" || s == "," || is_operator(s))
+        _ -> true
+
+private is_node_type(s: string) -> bool =
+    s == "comment" || s == "text" || s == "processing-instruction" || s == "node"
+
+/** The axis an axis name names, if XPath has it. */
+private axis_named(s: string) -> Option[Axis] =
+    if s == "child" then Some(ChildAxis)
+    else if s == "descendant" then Some(DescendantAxis)
+    else if s == "descendant-or-self" then Some(DescendantOrSelfAxis)
+    else if s == "parent" then Some(ParentAxis)
+    else if s == "ancestor" then Some(AncestorAxis)
+    else if s == "ancestor-or-self" then Some(AncestorOrSelfAxis)
+    else if s == "following-sibling" then Some(FollowingSiblingAxis)
+    else if s == "preceding-sibling" then Some(PrecedingSiblingAxis)
+    else if s == "following" then Some(FollowingAxis)
+    else if s == "preceding" then Some(PrecedingAxis)
+    else if s == "attribute" then Some(AttributeAxis)
+    else if s == "namespace" then Some(NamespaceAxis)
+    else if s == "self" then Some(SelfAxis)
+    else None
+
+private lex_err(reason: string, message: string, at: usize) -> XPathError = XPathError(reason, message, at)
+
+/** An `NCName` at the cursor, if one starts there. */
+private read_ncname(text: string, s: *Scanner) -> Option[string] =
+    s.read_ident_wide(NC_START, NC_CHAR, wide_name_start, wide_name_char) match
+        Some(sp) -> if sp.end > sp.start then Some(text[sp.start..<sp.end]) else None
+        None -> None
+
+/** A `QName` or `prefix:*` whose first `NCName` has just been read as `first`: the prefix ("" for
+ * none) and the local part (`*` for a wildcard). A colon with whitespace either side is not part of it.
+ */
+private read_qname_rest(text: string, s: *Scanner, first: string, star_ok: bool) -> Result[(string, string), XPathError]
+    if s.peek() == Some(u8(':')) && s.peek_at(1) != Some(u8(':'))
+        val colon = s.mark()
+
+        s.next()
+        if star_ok && s.peek() == Some(u8('*'))
+            s.next()
+            return Ok((first, "*"))
+
+        return read_ncname(text, s) match
+            Some(local) -> Ok((first, local))
+            None -> Err(lex_err("name", s"'$first:' is not followed by a local name", colon))
+
+    Ok(("", first))
+
+/** A literal's or a number's text, or a name's, made into its token. */
+private lex_number(text: string, s: *Scanner) -> Tok
+    val m = s.mark()
+
+    s.accept_while(is_digit_byte)
+    if s.peek() == Some(u8('.'))
+        s.next()
+        s.accept_while(is_digit_byte)
+
+    var t = text[m..<s.at]
+
+    if t.starts_with(".") then t = "0" + t
+    if t.ends_with(".") then t = t + "0"
+    NumTok(parse_real(t).unwrap())
+
+/** The tokens of `text`, each with the span of bytes it was read from. */
+private[xpath] lex(text: string) -> Result[Buf[Spanned[Tok]], XPathError]
+    val out = buf[Spanned[Tok]]()
+    var s = scanner_of(text)
+
+    loop
+        s.accept_while(is_xpath_space)
+        if s.at_end() then break
+
+        val m = s.mark()
+        val b = s.peek().unwrap()
+        val op = operator_position(out)
+        var tok = Sym("")
+
+        if b == u8('(') || b == u8(')') || b == u8('[') || b == u8(']') || b == u8(',') || b == u8('@') ||
+                b == u8('|') || b == u8('+') || b == u8('-') || b == u8('=')
+            s.next()
+            tok = Sym(text[m..<m + 1])
+        else if b == u8('.')
+            if s.peek_at(1) == Some(u8('.'))
+                s.next()
+                s.next()
+                tok = Sym("..")
+            else if s.peek_at(1).is_some() && is_digit_byte(s.peek_at(1).unwrap())
+                tok = lex_number(text, &s)
+            else
+                s.next()
+                tok = Sym(".")
+        else if b == u8('/')
+            s.next()
+            tok = if s.accept(u8('/')) then Sym("//") else Sym("/")
+        else if b == u8(':')
+            if s.peek_at(1) != Some(u8(':')) then return Err(lex_err("char", "':' stands only in '::' or inside a qualified name", m))
+            s.next()
+            s.next()
+            tok = Sym("::")
+        else if b == u8('!')
+            if s.peek_at(1) != Some(u8('=')) then return Err(lex_err("char", "'!' stands only in '!='", m))
+            s.next()
+            s.next()
+            tok = Sym("!=")
+        else if b == u8('<') || b == u8('>')
+            s.next()
+            tok = if s.accept(u8('=')) then Sym(text[m..<m + 2]) else Sym(text[m..<m + 1])
+        else if b == u8('*')
+            s.next()
+            tok = if op then Sym("*") else NameTok("", "*")
+        else if b == u8('"') || b == u8('\'')
+            s.next()
+            val from = s.at
+
+            s.skip_until([b])
+            if s.at_end() then return Err(lex_err("literal", "a string literal is not closed", m))
+            tok = LitTok(text[from..<s.at])
+            s.next()
+        else if is_digit_byte(b)
+            tok = lex_number(text, &s)
+        else if b == u8('$')
+            s.next()
+
+            val first = read_ncname(text, &s) match
+                Some(n) -> n
+                None -> return Err(lex_err("name", "'$' is not followed by a variable name", m))
+
+            val (prefix, local) = read_qname_rest(text, &s, first, false)?
+
+            tok = VarTok(prefix, local)
+        else
+            val first = read_ncname(text, &s) match
+                Some(n) -> n
+                None -> return Err(lex_err("char", s"no token begins with '${text[m..<m + 1]}'", m))
+
+            if op
+                if !(first == "and" || first == "or" || first == "mod" || first == "div")
+                    return Err(lex_err("operator", s"an operator must stand here, not '$first'", m))
+                tok = Sym(first)
+            else
+                val (prefix, local) = read_qname_rest(text, &s, first, true)?
+                val end = s.at
+
+                if local == "*"
+                    tok = NameTok(prefix, local)
+                else
+                    s.accept_while(is_xpath_space)
+                    if s.peek() == Some(u8('('))
+                        tok = if prefix.len == 0 && is_node_type(local) then NodeTypeTok(local) else FuncTok(prefix, local)
+                    else if s.starts_with("::".bytes)
+                        if prefix.len > 0 || axis_named(local).is_none()
+                            return Err(lex_err("axis", s"'${text[m..<end]}' is not an axis", m))
+                        tok = AxisTok(local)
+                    else
+                        tok = NameTok(prefix, local)
+
+                    s.at = end
+
+        out.push(Spanned(tok, Span(m, s.at)))
+
+    Ok(out)
+end lex
+
+// -- the parser ---------------------------------------------------------------------------------------
+
+/** How many arguments each core function takes: the fewest, and the most (`concat` has no most). */
+private arity(f: string) -> Option[(usize, usize)] =
+    if f == "last" || f == "position" || f == "true" || f == "false" then Some((0, 0))
+    else if f == "count" || f == "id" || f == "boolean" || f == "not" || f == "lang" || f == "sum" ||
+            f == "floor" || f == "ceiling" || f == "round" then Some((1, 1))
+    else if f == "local-name" || f == "namespace-uri" || f == "name" || f == "string" ||
+            f == "string-length" || f == "normalize-space" || f == "number" then Some((0, 1))
+    else if f == "concat" then Some((2, 0xffffffffffffffff))
+    else if f == "starts-with" || f == "contains" || f == "substring-before" || f == "substring-after"
+        Some((2, 2))
+    else if f == "substring" then Some((2, 3))
+    else if f == "translate" then Some((3, 3))
+    else None
+
+/** The operators of each binary level, loosest first. */
+private level_has(level: usize, s: string) -> bool =
+    if level == 0 then s == "or"
+    else if level == 1 then s == "and"
+    else if level == 2 then s == "=" || s == "!="
+    else if level == 3 then s == "<" || s == "<=" || s == ">" || s == ">="
+    else if level == 4 then s == "+" || s == "-"
+    else s == "*" || s == "div" || s == "mod"
+
+private struct Parser
+    text: string
+    toks: Tokens[Tok]
+    ns: Map[string, string]
+    exprs: Buf[Expr]
+    starts: Buf[usize]
+
+    /** `e` added, its source beginning at byte `at`; its index. */
+    add(*self, e: Expr, at: usize) -> usize
+        self.exprs.push(e)
+        self.starts.push(at)
+        self.exprs.len() - 1
+
+    /** The symbol at the cursor, or "" where the cursor is not on one. */
+    sym(self) -> string = self.toks.peek() match
+        Some(t) -> t.value match
+            Sym(s) -> s
+            _ -> ""
+        None -> ""
+
+    accept(*self, s: string) -> bool
+        if self.sym() != s then return false
+        self.toks.advance()
+        true
+
+    /** What the cursor is on, for a message: the token's text, or "the end". */
+    here_text(self) -> string = self.toks.peek() match
+        Some(t) -> s"'${self.text[t.span.start..<t.span.end]}'"
+        None -> "the end of the expression"
+
+    fail(self, wanted: string) -> XPathError =
+        XPathError("syntax", s"expected $wanted, found ${self.here_text()}", self.toks.here().start)
+
+    expect(*self, s: string) -> Result[unit, XPathError]
+        if !self.accept(s) then return Err(self.fail(s"'$s'"))
+        Ok(())
+
+    resolve(self, prefix: string, at: usize) -> Result[string, XPathError]
+        if prefix.len == 0 then return Ok("")
+
+        self.ns.get(prefix) match
+            Some(uri) -> Ok(uri)
+            None ->
+                if prefix == "xml" then Ok(XML_NS)
+                else Err(XPathError("prefix", s"the prefix '$prefix' is not bound", at))
+
+    binary(*self, level: usize) -> Result[usize, XPathError]
+        if level == 6 then return self.unary()
+
+        var l = self.binary(level + 1)?
+
+        loop
+            val op = self.sym()
+
+            if !level_has(level, op) then break
+            self.toks.advance()
+
+            val r = self.binary(level + 1)?
+
+            l = self.add(Binary(op, l, r), self.starts[l])
+
+        Ok(l)
+
+    unary(*self) -> Result[usize, XPathError]
+        val at = self.toks.here().start
+
+        if self.accept("-")
+            val e = self.unary()?
+
+            return Ok(self.add(Negate(e), at))
+
+        var l = self.path()?
+
+        while self.accept("|")
+            val r = self.path()?
+
+            l = self.add(Binary("|", l, r), at)
+
+        Ok(l)
+
+    starts_filter(self) -> bool = self.toks.peek() match
+        Some(t) -> t.value match
+            VarTok(_, _) -> true
+            LitTok(_) -> true
+            NumTok(_) -> true
+            FuncTok(_, _) -> true
+            Sym(s) -> s == "("
+            _ -> false
+        None -> false
+
+    starts_step(self) -> bool = self.toks.peek() match
+        Some(t) -> t.value match
+            NameTok(_, _) -> true
+            NodeTypeTok(_) -> true
+            AxisTok(_) -> true
+            Sym(s) -> s == "@" || s == "." || s == ".."
+            _ -> false
+        None -> false
+
+    path(*self) -> Result[usize, XPathError]
+        val steps = buf[Step]()
+        val at = self.toks.here().start
+
+        if self.starts_filter()
+            val f = self.filter()?
+
+            if self.accept("//")
+                steps.push(Step(DescendantOrSelfAxis, AnyNode, buf[usize]()))
+            else if !self.accept("/")
+                return Ok(f)
+
+            self.relative(steps)?
+            return Ok(self.add(Path(f, false, steps), at))
+
+        var absolute = false
+
+        if self.accept("/")
+            absolute = true
+            if self.starts_step() then self.relative(steps)?
+        else if self.accept("//")
+            absolute = true
+            steps.push(Step(DescendantOrSelfAxis, AnyNode, buf[usize]()))
+            self.relative(steps)?
+        else if self.starts_step()
+            self.relative(steps)?
+        else
+            return Err(self.fail("an expression"))
+
+        Ok(self.add(Path(NO_EXPR, absolute, steps), at))
+
+    relative(*self, steps: Buf[Step]) -> Result[unit, XPathError]
+        loop
+            steps.push(self.step()?)
+
+            if self.accept("//")
+                steps.push(Step(DescendantOrSelfAxis, AnyNode, buf[usize]()))
+            else if !self.accept("/")
+                break
+
+        Ok(())
+
+    step(*self) -> Result[Step, XPathError]
+        if self.accept(".") then return Ok(Step(SelfAxis, AnyNode, buf[usize]()))
+        if self.accept("..") then return Ok(Step(ParentAxis, AnyNode, buf[usize]()))
+
+        var axis = ChildAxis
+
+        if self.accept("@")
+            axis = AttributeAxis
+        else
+            self.toks.peek() match
+                Some(t) -> t.value match
+                    AxisTok(name) ->
+                        self.toks.advance()
+                        self.expect("::")?
+                        axis = axis_named(name).unwrap()
+                    _ -> ()
+                None -> ()
+
+        val test = self.node_test()?
+        val preds = self.predicates()?
+
+        Ok(Step(axis, test, preds))
+
+    node_test(*self) -> Result[NodeTest, XPathError]
+        val t = self.toks.peek() match
+            Some(t) -> t
+            None -> return Err(self.fail("a node test"))
+
+        t.value match
+            NameTok(prefix, local) ->
+                self.toks.advance()
+
+                val uri = self.resolve(prefix, t.span.start)?
+
+                if local == "*" then Ok(if prefix.len == 0 then AnyName else NsName(uri))
+                else Ok(QName(uri, local))
+            NodeTypeTok(name) ->
+                self.toks.advance()
+                self.expect("(")?
+
+                var test = AnyNode
+
+                if name == "comment" then test = CommentTest
+                else if name == "text" then test = TextTest
+                else if name == "processing-instruction"
+                    test = PiTest(false, "")
+                    self.toks.peek() match
+                        Some(l) -> l.value match
+                            LitTok(target) ->
+                                self.toks.advance()
+                                test = PiTest(true, target)
+                            _ -> ()
+                        None -> ()
+
+                self.expect(")")?
+                Ok(test)
+            _ -> Err(self.fail("a node test"))
+
+    predicates(*self) -> Result[Buf[usize], XPathError]
+        val preds = buf[usize]()
+
+        while self.accept("[")
+            preds.push(self.binary(0)?)
+            self.expect("]")?
+
+        Ok(preds)
+
+    filter(*self) -> Result[usize, XPathError]
+        val p = self.primary()?
+        val preds = self.predicates()?
+
+        if preds.len() == 0 then Ok(p) else Ok(self.add(Filter(p, preds), self.starts[p]))
+
+    primary(*self) -> Result[usize, XPathError]
+        val t = self.toks.advance().unwrap()
+
+        t.value match
+            VarTok(prefix, local) ->
+                val uri = self.resolve(prefix, t.span.start)?
+
+                Ok(self.add(VarRef(if uri.len == 0 then local else s"{$uri}$local"), t.span.start))
+            LitTok(s) -> Ok(self.add(Literal(s), t.span.start))
+            NumTok(n) -> Ok(self.add(Number(n), t.span.start))
+            FuncTok(prefix, local) ->
+                self.resolve(prefix, t.span.start)?
+
+                val shown = self.text[t.span.start..<t.span.end]
+                val (lo, hi) = (if prefix.len > 0 then None else arity(local)) match
+                    Some(a) -> a
+                    None -> return Err(XPathError("function", s"'$shown' is not a core function", t.span.start))
+
+                self.expect("(")?
+
+                val args = buf[usize]()
+
+                if !self.accept(")")
+                    loop
+                        args.push(self.binary(0)?)
+                        if self.accept(")") then break
+                        if !self.accept(",") then return Err(self.fail("',' or ')'"))
+
+                if args.len() < lo || args.len() > hi
+                    val want = if lo == hi then s"$lo" else if hi > 3 then s"at least $lo" else s"$lo to $hi"
+
+                    return Err(XPathError("arity", s"'$shown' takes $want arguments, not ${args.len()}", t.span.start))
+
+                Ok(self.add(Call(local, args), t.span.start))
+            _ ->
+                val e = self.binary(0)?
+
+                self.expect(")")?
+                Ok(e)
+end Parser
+
+/** `expr` compiled, every prefix in it resolved against `ns` (prefix to namespace URI). The prefix
+ * `xml` is bound to the XML namespace unless `ns` binds it otherwise. An expression's unprefixed names
+ * are in no namespace, as §2.3 says, whatever default namespace a document declares.
+ */
+compile(expr: string, ns: Map[string, string] = map[string, string]()) -> Result[XPath, XPathError]
+    val toks = lex(expr)?
+
+    if toks.len() == 0 then return Err(XPathError("empty", "the expression is empty", 0))
+
+    var p = Parser(expr, Tokens(toks, 0), ns, buf[Expr](), buf[usize]())
+    val root = p.binary(0)?
+
+    if !p.toks.at_end() then return Err(p.fail("an operator or the end of the expression"))
+    Ok(XPath(expr, p.exprs, p.starts, root))

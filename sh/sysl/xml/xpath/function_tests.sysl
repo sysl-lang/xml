@@ -1,0 +1,421 @@
+module sh.sysl.xml.xpath
+
+@tests
+
+import sysl.buf.{Buf, buf}
+import sysl.container.{Map, map}
+import sysl.text.char_from_u32
+import sh.sysl.xml.{Tree, parse, empty_tree, name_of}
+
+// The core function library (§4), the operators (§3.4, §3.5), the type conversions and variables.
+// Values print as `at_node` prints them: a string in quotes, a number as `string()` writes it.
+
+private v(expr: string) -> string = q(empty_tree(), expr)
+
+private numdoc() -> Tree = doc("<r><n>1</n><n>2</n><n> 3 </n><s>x</s><s>y</s><e/></r>")
+
+// -- node-set functions -----------------------------------------------------------------------------
+
+@test
+last_and_position_are_the_context_size_and_position()
+    val t = numdoc()
+    assert_eq(q(t, "count(/r/n[position() = last()])"), "1")
+    assert_eq(q(t, "string(/r/n[last()])"), "' 3 '")
+    assert_eq(q(t, "/r/*[position() = 2 or position() = last()]"), "n e")
+    assert_eq(q(t, "last()"), "1")
+    assert_eq(q(t, "position()"), "1")
+
+@test
+count_counts_a_node_set()
+    val t = numdoc()
+    assert_eq(q(t, "count(/r/*)"), "6")
+    assert_eq(q(t, "count(/r/n | /r/n)"), "3")
+    assert_eq(q(t, "count(/nothing)"), "0")
+    assert_eq(q(t, "count(//node())"), "12")
+
+@test
+the_name_functions_name_the_first_node_or_the_context()
+    val t = doc("<p:r xmlns:p=\"urn:p\"><q/><?tgt data?></p:r>")
+    assert_eq(q(t, "name(/*)"), "'p:r'")
+    assert_eq(q(t, "local-name(/*)"), "'r'")
+    assert_eq(q(t, "namespace-uri(/*)"), "'urn:p'")
+    assert_eq(q(t, "name(/*/*)"), "'q'")
+    assert_eq(q(t, "namespace-uri(/*/*)"), "''")
+    assert_eq(q(t, "name(//processing-instruction())"), "'tgt'")
+    assert_eq(q(t, "local-name(//processing-instruction())"), "'tgt'")
+    assert_eq(q(t, "name()"), "''")
+    assert_eq(q(t, "name(/nothing)"), "''")
+    assert_eq(q(t, "local-name(/nothing)"), "''")
+    assert_eq(q(t, "namespace-uri(/nothing)"), "''")
+    assert_eq(q_from(t, "/*/*", "name()"), "'q'")
+    assert_eq(q(t, "name(//node())"), "'p:r'")
+
+@test
+id_finds_elements_by_their_declared_id_attributes()
+    val t = doc("<!DOCTYPE r [<!ATTLIST e k ID #IMPLIED><!ATTLIST e k CDATA #IMPLIED>]>" +
+        "<r><e k=\"a\"/><e k=\"b\"/><f k=\"a\"/><g ref=\"b a\"/></r>")
+    assert_eq(q(t, "id('b a')/@k"), "@k @k")
+    assert_eq(q(t, "count(id('a'))"), "1")
+    assert_eq(q(t, "count(id(' a  b  a '))"), "2")
+    assert_eq(q(t, "id('zz')"), "")
+    assert_eq(q(t, "id('')"), "")
+    assert_eq(q(t, "name(id(//g/@ref)[2])"), "'e'")
+    assert_eq(q(t, "count(id(//g/@ref))"), "2")
+    assert_eq(q(t, "count(id(//f/@k))"), "1")
+    assert_eq(q(t, "id('a')/following-sibling::*[1]/@k = 'b'"), "true")
+
+@test
+id_finds_nothing_without_a_dtd()
+    val t = doc("<r><e id=\"a\"/></r>")
+    assert_eq(q(t, "id('a')"), "")
+
+// -- string functions -------------------------------------------------------------------------------
+
+@test
+string_converts_each_type()
+    val t = numdoc()
+    assert_eq(q(t, "string(/r/n)"), "'1'")
+    assert_eq(q(t, "string(/r)"), "'12 3 xy'")
+    assert_eq(q(t, "string(/nothing)"), "''")
+    assert_eq(v("string(true())"), "'true'")
+    assert_eq(v("string(false())"), "'false'")
+    assert_eq(v("string(12.50)"), "'12.5'")
+    assert_eq(v("string('x')"), "'x'")
+    assert_eq(q_from(t, "/r/s", "string()"), "'x'")
+
+@test
+concat_joins_its_arguments_as_strings()
+    assert_eq(v("concat('a', 'b')"), "'ab'")
+    assert_eq(v("concat('a', 1, true(), 0.5, -0)"), "'a1true0.50'")
+    assert_eq(v("concat('', '', '')"), "''")
+
+@test
+starts_with_and_contains()
+    assert_eq(v("starts-with('abc', 'ab')"), "true")
+    assert_eq(v("starts-with('abc', 'bc')"), "false")
+    assert_eq(v("starts-with('abc', '')"), "true")
+    assert_eq(v("starts-with('', 'a')"), "false")
+    assert_eq(v("contains('abc', 'bc')"), "true")
+    assert_eq(v("contains('abc', 'cb')"), "false")
+    assert_eq(v("contains('abc', '')"), "true")
+    assert_eq(v("contains('', '')"), "true")
+
+@test
+substring_before_and_after_follow_the_spec_examples()
+    assert_eq(v("substring-before(\"1999/04/01\",\"/\")"), "'1999'")
+    assert_eq(v("substring-after(\"1999/04/01\",\"/\")"), "'04/01'")
+    assert_eq(v("substring-after(\"1999/04/01\",\"19\")"), "'99/04/01'")
+    assert_eq(v("substring-before('abc', 'x')"), "''")
+    assert_eq(v("substring-after('abc', 'x')"), "''")
+    assert_eq(v("substring-before('abc', '')"), "''")
+    assert_eq(v("substring-after('abc', '')"), "'abc'")
+
+@test
+substring_follows_the_spec_examples()
+    assert_eq(v("substring(\"12345\",2,3)"), "'234'")
+    assert_eq(v("substring(\"12345\",2)"), "'2345'")
+    assert_eq(v("substring(\"12345\", 1.5, 2.6)"), "'234'")
+    assert_eq(v("substring(\"12345\", 0, 3)"), "'12'")
+    assert_eq(v("substring(\"12345\", 0 div 0, 3)"), "''")
+    assert_eq(v("substring(\"12345\", 1, 0 div 0)"), "''")
+    assert_eq(v("substring(\"12345\", -42, 1 div 0)"), "'12345'")
+    assert_eq(v("substring(\"12345\", -1 div 0, 1 div 0)"), "''")
+
+@test
+substring_counts_characters_not_bytes()
+    assert_eq(v("substring('héllo', 2, 2)"), "'él'")
+    assert_eq(v("substring('日本語', 3)"), "'語'")
+    assert_eq(v("substring('abc', 4)"), "''")
+    assert_eq(v("substring('abc', 1, -1)"), "''")
+    assert_eq(v("substring('abc', 2.5)"), "'c'")
+    assert_eq(v("substring('abc', 2.4999)"), "'bc'")
+
+@test
+string_length_counts_characters()
+    val t = numdoc()
+    assert_eq(v("string-length('héllo')"), "5")
+    assert_eq(v("string-length('')"), "0")
+    assert_eq(v("string-length('𝄞')"), "1")
+    assert_eq(q_from(t, "/r/n[3]", "string-length()"), "3")
+
+@test
+normalize_space_strips_and_collapses()
+    val t = doc("<r>  a \t b\n\n c  </r>")
+    assert_eq(v("normalize-space('  a  b \n c ')"), "'a b c'")
+    assert_eq(v("normalize-space('')"), "''")
+    assert_eq(v("normalize-space('   ')"), "''")
+    assert_eq(v("normalize-space('abc')"), "'abc'")
+    val nbsp = s"${char_from_u32(0xa0).unwrap()}"
+    assert_eq(v(s"normalize-space(' ${nbsp}x ')"), s"'${nbsp}x'")
+    assert_eq(q_from(t, "/r", "normalize-space()"), "'a b c'")
+
+@test
+translate_follows_the_spec_examples()
+    assert_eq(v("translate(\"bar\",\"abc\",\"ABC\")"), "'BAr'")
+    assert_eq(v("translate(\"--aaa--\",\"abc-\",\"ABC\")"), "'AAA'")
+    assert_eq(v("translate('abc', 'aa', 'xy')"), "'xbc'")
+    assert_eq(v("translate('héllo', 'é', 'e')"), "'hello'")
+    assert_eq(v("translate('abc', '', 'xyz')"), "'abc'")
+    assert_eq(v("translate('', 'a', 'b')"), "''")
+
+// -- boolean functions ------------------------------------------------------------------------------
+
+@test
+boolean_converts_each_type()
+    val t = numdoc()
+    assert_eq(v("boolean(0)"), "false")
+    assert_eq(v("boolean(-0)"), "false")
+    assert_eq(v("boolean(0 div 0)"), "false")
+    assert_eq(v("boolean(1 div 0)"), "true")
+    assert_eq(v("boolean(-1)"), "true")
+    assert_eq(v("boolean('')"), "false")
+    assert_eq(v("boolean('false')"), "true")
+    assert_eq(q(t, "boolean(/r/e)"), "true")
+    assert_eq(q(t, "boolean(/nothing)"), "false")
+    assert_eq(v("not(true())"), "false")
+    assert_eq(v("not(0)"), "true")
+    assert_eq(v("true() and false()"), "false")
+    assert_eq(v("true() or false()"), "true")
+
+@test
+lang_follows_the_spec_examples()
+    val t = doc("<r><para xml:lang=\"en\"/><div xml:lang=\"en\"><para/></div><para xml:lang=\"EN\"/>" +
+        "<para xml:lang=\"en-us\"/><para/><x xml:lang=\"\"><para/></x></r>")
+    assert_eq(q_from(t, "/r/para[1]", "lang('en')"), "true")
+    assert_eq(q_from(t, "/r/div/para", "lang('en')"), "true")
+    assert_eq(q_from(t, "/r/para[2]", "lang('en')"), "true")
+    assert_eq(q_from(t, "/r/para[3]", "lang('en')"), "true")
+    assert_eq(q_from(t, "/r/para[3]", "lang('en-US')"), "true")
+    assert_eq(q_from(t, "/r/para[3]", "lang('us')"), "false")
+    assert_eq(q_from(t, "/r/para[1]", "lang('e')"), "false")
+    assert_eq(q_from(t, "/r/para[4]", "lang('en')"), "false")
+    assert_eq(q_from(t, "/r/x/para", "lang('en')"), "false")
+    assert_eq(q_from(t, "/r/para[1]/@xml:lang", "lang('en')"), "true")
+
+// -- number functions -------------------------------------------------------------------------------
+
+@test
+number_reads_the_number_grammar_and_nothing_else()
+    assert_eq(v("number('  -12.5 ')"), "-12.5")
+    assert_eq(v("number('.5')"), "0.5")
+    assert_eq(v("number('5.')"), "5")
+    assert_eq(v("number('007')"), "7")
+    assert_eq(v("number('1e3')"), "NaN")
+    assert_eq(v("number('')"), "NaN")
+    assert_eq(v("number('+5')"), "NaN")
+    assert_eq(v("number('- 5')"), "NaN")
+    assert_eq(v("number('.')"), "NaN")
+    assert_eq(v("number('-')"), "NaN")
+    assert_eq(v("number('1 2')"), "NaN")
+    assert_eq(v("number('Infinity')"), "NaN")
+    assert_eq(v("number(' \t\n\r7\r\n')"), "7")
+    assert_eq(v("number(true())"), "1")
+    assert_eq(v("number(false())"), "0")
+    assert_eq(v("1 div number('-0')"), "-Infinity")
+
+@test
+sum_adds_the_string_values()
+    val t = numdoc()
+    assert_eq(q(t, "sum(/r/n)"), "6")
+    assert_eq(q(t, "sum(/nothing)"), "0")
+    assert_eq(q(t, "sum(/r/s)"), "NaN")
+    assert_eq(q(t, "sum(/r/e)"), "NaN")
+
+@test
+floor_ceiling_and_round()
+    assert_eq(v("floor(1.5)"), "1")
+    assert_eq(v("floor(-1.5)"), "-2")
+    assert_eq(v("ceiling(1.5)"), "2")
+    assert_eq(v("ceiling(-1.5)"), "-1")
+    assert_eq(v("1 div ceiling(-0.5)"), "-Infinity")
+    assert_eq(v("round(2.5)"), "3")
+    assert_eq(v("round(-2.5)"), "-2")
+    assert_eq(v("round(-1.5)"), "-1")
+    assert_eq(v("round(1.4999)"), "1")
+    assert_eq(v("round(0.49999999999999994)"), "0")
+    assert_eq(v("1 div round(-0.5)"), "-Infinity")
+    assert_eq(v("1 div round(-0.2)"), "-Infinity")
+    assert_eq(v("1 div round(-0)"), "-Infinity")
+    assert_eq(v("1 div round(0.2)"), "Infinity")
+    assert_eq(v("round(0 div 0)"), "NaN")
+    assert_eq(v("round(1 div 0)"), "Infinity")
+    assert_eq(v("round(-1 div 0)"), "-Infinity")
+    assert_eq(v("floor(0 div 0)"), "NaN")
+    assert_eq(v("round(4503599627370497)"), "4503599627370497")
+
+// -- operators --------------------------------------------------------------------------------------
+
+@test
+arithmetic_is_ieee_754()
+    assert_eq(v("1 + 2"), "3")
+    assert_eq(v("0.1 + 0.2"), "0.30000000000000004")
+    assert_eq(v("1 - 3"), "-2")
+    assert_eq(v("2 * 3.5"), "7")
+    assert_eq(v("1 div 3"), "0.3333333333333333")
+    assert_eq(v("1 div 0"), "Infinity")
+    assert_eq(v("-1 div 0"), "-Infinity")
+    assert_eq(v("0 div 0"), "NaN")
+    assert_eq(v("1 div -0"), "-Infinity")
+    assert_eq(v("-(-0)"), "0")
+    assert_eq(v("1 div -(-0)"), "Infinity")
+    assert_eq(v("'3' + '4'"), "7")
+    assert_eq(v("'a' + 1"), "NaN")
+    assert_eq(v("true() + true()"), "2")
+    assert_eq(v("(1 div 0) - (1 div 0)"), "NaN")
+
+@test
+mod_truncates_keeping_the_dividends_sign()
+    assert_eq(v("5 mod 2"), "1")
+    assert_eq(v("5 mod -2"), "1")
+    assert_eq(v("-5 mod 2"), "-1")
+    assert_eq(v("-5 mod -2"), "-1")
+    assert_eq(v("5.5 mod 2"), "1.5")
+    assert_eq(v("1 mod 0"), "NaN")
+    assert_eq(v("1 mod (1 div 0)"), "1")
+    assert_eq(v("1 div (-4 mod 2)"), "-Infinity")
+
+@test
+equality_compares_by_the_strongest_type()
+    assert_eq(v("1 = '1'"), "true")
+    assert_eq(v("1 = '1.0'"), "true")
+    assert_eq(v("'1' = '1.0'"), "false")
+    assert_eq(v("true() = 'x'"), "true")
+    assert_eq(v("false() = ''"), "true")
+    assert_eq(v("true() = 2"), "true")
+    assert_eq(v("0 div 0 = 0 div 0"), "false")
+    assert_eq(v("0 div 0 != 0 div 0"), "true")
+    assert_eq(v("0 = -0"), "true")
+    assert_eq(v("'a' != 'b'"), "true")
+
+@test
+relational_operators_always_compare_numbers()
+    assert_eq(v("'1' < '2'"), "true")
+    assert_eq(v("'a' < 'b'"), "false")
+    assert_eq(v("'a' >= 'a'"), "false")
+    assert_eq(v("true() > false()"), "true")
+    assert_eq(v("1 <= 1"), "true")
+    assert_eq(v("2 > 1 > 0"), "true")
+    assert_eq(v("3 > 2 > 1"), "false")
+    assert_eq(v("0 div 0 < 1"), "false")
+    assert_eq(v("-1 div 0 < 1 div 0"), "true")
+
+@test
+a_node_set_compares_node_by_node()
+    val t = numdoc()
+    assert_eq(q(t, "/r/n = 2"), "true")
+    assert_eq(q(t, "/r/n = 3"), "true")
+    assert_eq(q(t, "/r/n = '3'"), "false")
+    assert_eq(q(t, "/r/n != 2"), "true")
+    assert_eq(q(t, "/r/n > 2"), "true")
+    assert_eq(q(t, "/r/n > 3"), "false")
+    assert_eq(q(t, "2 < /r/n"), "true")
+    assert_eq(q(t, "3 < /r/n"), "false")
+    assert_eq(q(t, "/r/s = 'y'"), "true")
+    assert_eq(q(t, "'y' = /r/s"), "true")
+    assert_eq(q(t, "/r/s = /r/s"), "true")
+    assert_eq(q(t, "/r/s != /r/s"), "true")
+    assert_eq(q(t, "/r/n = /r/s"), "false")
+    assert_eq(q(t, "/r/n < /r/n"), "true")
+    assert_eq(q(t, "/r/n >= /r/s"), "false")
+    assert_eq(q(t, "/r/e = true()"), "true")
+    assert_eq(q(t, "/nothing = false()"), "true")
+    assert_eq(q(t, "/nothing != true()"), "true")
+    assert_eq(q(t, "/nothing < true()"), "true")
+
+@test
+an_empty_node_set_compares_false_with_everything_but_a_boolean()
+    val t = numdoc()
+    assert_eq(q(t, "/nothing = ''"), "false")
+    assert_eq(q(t, "/nothing != ''"), "false")
+    assert_eq(q(t, "/nothing = /nothing"), "false")
+    assert_eq(q(t, "/nothing != /nothing"), "false")
+    assert_eq(q(t, "/nothing = 0 div 0"), "false")
+    assert_eq(q(t, "/nothing < 1"), "false")
+
+@test
+the_union_merges_in_document_order()
+    val t = numdoc()
+    assert_eq(q(t, "/r/e | /r/n[1] | /r"), "r n e")
+    assert_eq(q(t, "/r/s | /r/s"), "s s")
+    assert_eq(q(t, "count(/r/s | /r/*)"), "6")
+    assert_eq(q(t, "/nothing | /r/e"), "e")
+
+@test
+or_and_and_stop_once_the_answer_is_known()
+    val t = numdoc()
+    assert_eq(q(t, "true() or $unbound"), "true")
+    assert_eq(q(t, "false() and $unbound"), "false")
+    assert_eq(q(t, "false() or $unbound"), "error variable")
+
+// -- variables and errors -------------------------------------------------------------------------
+
+@test
+variables_hold_each_type_and_are_keyed_by_expanded_name()
+    val t = numdoc()
+    var vars = map[string, XPathValue]()
+    vars.put("n", Num(2))
+    vars.put("s", Str("x"))
+    vars.put("b", Bool(true))
+    vars.put("{urn:v}w", Num(40))
+    vars.put("set", NodeSet(compile("/r/s").unwrap().select(t, 0).unwrap()))
+
+    var ns = map[string, string]()
+    ns.put("v", "urn:v")
+
+    val e = (expr: string) -> describe_value(t, compile(expr, ns).unwrap().eval(t, 0, vars))
+
+    assert_eq(e("$n * 3"), "6")
+    assert_eq(e("concat($s, $b)"), "'xtrue'")
+    assert_eq(e("$v:w + $n"), "42")
+    assert_eq(e("/r/n[$n]"), "n")
+    assert_eq(e("string(/r/n[$n])"), "'2'")
+    assert_eq(e("$set[2]"), "s")
+    assert_eq(e("count($set/..)"), "1")
+    assert_eq(e("$set = 'y'"), "true")
+    assert_eq(e("$w"), "error variable@0")
+
+private describe_value(t: Tree, r: Result[XPathValue, XPathError]) -> string = r match
+    Ok(NodeSet(nodes)) -> describe_all(t, nodes)
+    Ok(Str(s)) -> s"'$s'"
+    Ok(Num(n)) -> number_to_string(n)
+    Ok(Bool(b)) -> if b then "true" else "false"
+    Err(e) -> s"error ${e.reason}@${e.offset}"
+
+@test
+an_unbound_variable_names_where_it_stands()
+    val t = numdoc()
+    assert_eq(describe_value(t, compile("1 + $nope").unwrap().eval(t, 0)), "error variable@4")
+
+@test
+a_value_that_must_be_a_node_set_and_is_not_is_a_type_error()
+    val t = numdoc()
+    val e = (expr: string) -> describe_value(t, compile(expr).unwrap().eval(t, 0))
+    assert_eq(e("1/a"), "error type@0")
+    assert_eq(e("'x'[1]"), "error type@0")
+    assert_eq(e("1 | /r"), "error type@0")
+    assert_eq(e("/r | 1"), "error type@5")
+    assert_eq(e("count(1)"), "error type@6")
+    assert_eq(e("sum('a')"), "error type@4")
+    assert_eq(e("name(1)"), "error type@5")
+    assert_eq(e("local-name('a')"), "error type@11")
+    assert_eq(e("namespace-uri(true())"), "error type@14")
+    assert_eq(e("string(1)//x"), "error type@0")
+
+@test
+a_context_the_tree_does_not_have_is_refused()
+    val t = numdoc()
+    val x = compile(".").unwrap()
+    assert_eq(x.eval(t, 999).unwrap_err().reason, "context")
+    assert_eq(x.eval_at(t, XNode(1, AttributeNode, 0)).unwrap_err().reason, "context")
+    assert_eq(x.eval_at(t, XNode(1, NamespaceNode, 1)).unwrap_err().reason, "context")
+    assert_eq(x.eval_at(t, XNode(0, AttributeNode, 0)).unwrap_err().reason, "context")
+    assert_eq(x.eval_at(t, XNode(1, NamespaceNode, 0)).is_ok(), true)
+
+@test
+the_typed_entry_points_convert()
+    val t = numdoc()
+    assert_eq(compile("/r/n").unwrap().eval_string(t, 0).unwrap(), "1")
+    assert_eq(compile("sum(/r/n)").unwrap().eval_number(t, 0).unwrap(), 6.0)
+    assert_eq(compile("/r/nothing").unwrap().eval_boolean(t, 0).unwrap(), false)
+    assert_eq(compile("/r/n").unwrap().select(t, 0).unwrap().len(), 3)
+    assert_eq(compile("1").unwrap().select(t, 0).unwrap_err().reason, "type")

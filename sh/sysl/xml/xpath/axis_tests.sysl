@@ -1,0 +1,342 @@
+module sh.sysl.xml.xpath
+
+@tests
+
+import sysl.buf.{Buf, buf}
+import sysl.container.{Map, map}
+import sysl.text.{StrBuilder, str_builder}
+import sh.sysl.xml.{Tree, parse, parse_with, ParseOptions, MAX_DEPTH, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES,
+    DocumentNode, ElementNode, TextNode, CDataNode, CommentNode, PiNode}
+
+// The thirteen axes, node tests and predicates, each on a document small enough to read: a node-set
+// is printed as its nodes' names in the order the node-set holds them, which is document order.
+
+private[xpath] doc(text: string) -> Tree = parse(text).unwrap()
+
+/** A node as one word: an element's name, `/` for the root, `@name` for an attribute, `ns:prefix`
+ * for a namespace node, `"text"` for text, `!` for a comment, `?target` for a processing instruction.
+ */
+private[xpath] describe(t: Tree, n: XNode) -> string = n.kind match
+    AttributeNode -> "@" + qualified_name(t, n)
+    NamespaceNode -> "ns:" + local_name(t, n)
+    TreeNode -> t.nodes[n.node].kind match
+        DocumentNode -> "/"
+        ElementNode -> t.nodes[n.node].name.qname
+        TextNode -> "\"" + string_value(t, n) + "\""
+        CDataNode -> "\"" + string_value(t, n) + "\""
+        CommentNode -> "!"
+        PiNode -> "?" + t.nodes[n.node].name.local
+
+private[xpath] describe_all(t: Tree, ns: Buf[XNode]) -> string
+    var sb = str_builder()
+
+    for k in 0..<ns.len()
+        if k > 0 then sb.push(" ")
+        sb.push(describe(t, ns[k]))
+
+    sb.finish()
+
+/** The node-set `expr` selects from `ctx`, described; or the value, written as `string()` writes it
+ * with its type; or the error's reason.
+ */
+private[xpath] at_node(t: Tree, ctx: XNode, expr: string, ns: Map[string, string]) -> string
+    val x = compile(expr, ns) match
+        Ok(x) -> x
+        Err(e) -> return s"compile ${e.reason}"
+
+    x.eval_at(t, ctx) match
+        Ok(NodeSet(nodes)) -> describe_all(t, nodes)
+        Ok(Str(s)) -> s"'$s'"
+        Ok(Num(n)) -> number_to_string(n)
+        Ok(Bool(b)) -> if b then "true" else "false"
+        Err(e) -> s"error ${e.reason}"
+
+/** `expr` from the root. */
+private[xpath] q(t: Tree, expr: string) -> string = at_node(t, tree_node(0), expr, map[string, string]())
+
+/** `expr` from the first node `from` selects. */
+private[xpath] q_from(t: Tree, from: string, expr: string) -> string = at_node(t, first(t, from), expr, map[string, string]())
+
+private[xpath] first(t: Tree, expr: string) -> XNode = compile(expr).unwrap().select(t, 0).unwrap()[0]
+
+private tree_doc() -> Tree = doc("<r><a1><b1/><b2/></a1><a2><b3/><b4><c1/></b4></a2><a3/></r>")
+
+// -- each axis --------------------------------------------------------------------------------------
+
+@test
+the_child_axis_holds_the_children_in_order()
+    val t = tree_doc()
+    assert_eq(q_from(t, "//a2", "child::*"), "b3 b4")
+    assert_eq(q_from(t, "//a2", "*"), "b3 b4")
+    assert_eq(q_from(t, "//c1", "child::node()"), "")
+    assert_eq(q(t, "child::node()"), "r")
+
+@test
+the_descendant_axes_walk_the_subtree_in_document_order()
+    val t = tree_doc()
+    assert_eq(q_from(t, "//a2", "descendant::*"), "b3 b4 c1")
+    assert_eq(q_from(t, "//a2", "descendant-or-self::*"), "a2 b3 b4 c1")
+    assert_eq(q_from(t, "//c1", "descendant::node()"), "")
+    assert_eq(q_from(t, "//c1", "descendant-or-self::node()"), "c1")
+    assert_eq(q(t, "descendant::*"), "r a1 b1 b2 a2 b3 b4 c1 a3")
+
+@test
+the_parent_and_ancestor_axes_go_up()
+    val t = tree_doc()
+    assert_eq(q_from(t, "//b3", "parent::*"), "a2")
+    assert_eq(q_from(t, "//b3", ".."), "a2")
+    assert_eq(q_from(t, "//r", "parent::node()"), "/")
+    assert_eq(q_from(t, "//c1", "ancestor::*"), "r a2 b4")
+    assert_eq(q_from(t, "//c1", "ancestor::node()"), "/ r a2 b4")
+    assert_eq(q_from(t, "//c1", "ancestor-or-self::*"), "r a2 b4 c1")
+
+@test
+the_sibling_axes_stay_under_one_parent()
+    val t = tree_doc()
+    assert_eq(q_from(t, "//b1", "following-sibling::*"), "b2")
+    assert_eq(q_from(t, "//a1", "following-sibling::*"), "a2 a3")
+    assert_eq(q_from(t, "//a3", "preceding-sibling::*"), "a1 a2")
+    assert_eq(q_from(t, "//a3", "following-sibling::*"), "")
+    assert_eq(q_from(t, "//a1", "preceding-sibling::*"), "")
+
+@test
+following_and_preceding_leave_out_descendants_and_ancestors()
+    val t = tree_doc()
+    assert_eq(q_from(t, "//b2", "following::*"), "a2 b3 b4 c1 a3")
+    assert_eq(q_from(t, "//a2", "following::*"), "a3")
+    assert_eq(q_from(t, "//b4", "preceding::*"), "a1 b1 b2 b3")
+    assert_eq(q_from(t, "//c1", "preceding::*"), "a1 b1 b2 b3")
+    assert_eq(q_from(t, "//r", "preceding::node()"), "")
+    assert_eq(q_from(t, "//r", "following::node()"), "")
+
+@test
+the_five_axes_that_partition_the_document_cover_it_once()
+    val t = tree_doc()
+
+    for n in ["r", "a1", "b2", "a2", "b4", "c1", "a3"]
+        val parts = q_from(t, s"//$n", "count(ancestor::node() | descendant::node() | following::node() | preceding::node() | self::node())")
+        val sum = q_from(t, s"//$n", "count(ancestor::node()) + count(descendant::node()) + count(following::node()) + count(preceding::node()) + 1")
+        assert_eq(parts, "10")
+        assert_eq(sum, "10")
+
+@test
+the_self_axis_is_the_node_if_it_passes()
+    val t = tree_doc()
+    assert_eq(q_from(t, "//b3", "self::b3"), "b3")
+    assert_eq(q_from(t, "//b3", "self::b4"), "")
+    assert_eq(q_from(t, "//b3", "."), "b3")
+
+// -- reverse axes and proximity position ------------------------------------------------------------
+
+@test
+a_predicate_on_a_reverse_axis_counts_backwards()
+    val t = tree_doc()
+    assert_eq(q_from(t, "//c1", "ancestor::*[1]"), "b4")
+    assert_eq(q_from(t, "//c1", "ancestor::*[last()]"), "r")
+    assert_eq(q_from(t, "//c1", "ancestor-or-self::*[2]"), "b4")
+    assert_eq(q_from(t, "//a3", "preceding-sibling::*[1]"), "a2")
+    assert_eq(q_from(t, "//b4", "preceding::*[1]"), "b3")
+    assert_eq(q_from(t, "//b4", "preceding::*[position()=last()]"), "a1")
+    assert_eq(q_from(t, "//c1", "ancestor::*[position() > 1]"), "r a2")
+
+@test
+position_and_last_inside_a_reverse_axis_predicate()
+    val t = tree_doc()
+    assert_eq(q_from(t, "//c1", "string(ancestor::*[1]/@x)"), "''")
+    assert_eq(q_from(t, "//c1", "count(ancestor::*[position() = last() - 1])"), "1")
+    assert_eq(q_from(t, "//c1", "name(ancestor::*[position() = last() - 1])"), "'a2'")
+    assert_eq(q_from(t, "//c1", "ancestor::*[last()]/*[last()]"), "a3")
+
+@test
+a_parenthesised_node_set_counts_in_document_order()
+    val t = tree_doc()
+    assert_eq(q_from(t, "//c1", "(ancestor::*)[1]"), "r")
+    assert_eq(q_from(t, "//b4", "(preceding::*)[1]"), "a1")
+    assert_eq(q_from(t, "//b4", "(preceding::*)[last()]"), "b3")
+
+@test
+a_forward_axis_counts_forwards()
+    val t = tree_doc()
+    assert_eq(q_from(t, "//b2", "following::*[2]"), "b3")
+    assert_eq(q_from(t, "//a1", "following-sibling::*[1]"), "a2")
+    assert_eq(q(t, "/descendant::*[3]"), "b1")
+
+@test
+predicates_apply_in_turn_each_renumbering()
+    val t = tree_doc()
+    assert_eq(q(t, "/descendant::*[position() > 2][2]"), "b2")
+    assert_eq(q(t, "//*[position() > 2][2]"), "")
+    assert_eq(q(t, "//*[position() > 2]"), "a3")
+    assert_eq(q(t, "//*[2][1]"), "b2 a2 b4")
+    assert_eq(q(t, "//*[last()]"), "r b2 b4 c1 a3")
+    assert_eq(q(t, "//*[1.5]"), "")
+    assert_eq(q(t, "//*['x']"), "r a1 b1 b2 a2 b3 b4 c1 a3")
+    assert_eq(q(t, "//*['']"), "")
+
+@test
+each_step_is_taken_from_every_node_of_the_last_and_merged()
+    val t = tree_doc()
+    assert_eq(q(t, "//a1/* | //a2/*"), "b1 b2 b3 b4")
+    assert_eq(q(t, "/r/*/*"), "b1 b2 b3 b4")
+    assert_eq(q(t, "//*/.."), "/ r a1 a2 b4")
+    assert_eq(q(t, "//b4/ancestor::* | //b1/ancestor::*"), "r a1 a2")
+
+// -- the examples of §2.5 ---------------------------------------------------------------------------
+
+private book() -> Tree = doc(
+    "<doc><chapter><title>Introduction</title><para type=\"warning\">p1</para><para>p2</para></chapter>" +
+    "<chapter><title>Two</title><para type=\"warning\">p3</para><section><para>p4</para></section></chapter>" +
+    "<chapter><title>Three</title><para type=\"note\">p5</para><para type=\"warning\">p6</para>" +
+    "<para type=\"warning\">p7</para><para type=\"warning\">p8</para><para type=\"warning\">p9</para>" +
+    "<para type=\"warning\">p10</para></chapter><appendix><title>A</title></appendix>" +
+    "<employee secretary=\"s\" assistant=\"a\">E1</employee><employee secretary=\"s\">E2</employee>" +
+    "<olist><item>i1</item></olist></doc>")
+
+private strings(t: Tree, from: string, expr: string) -> string
+    val x = compile(expr).unwrap()
+    val ns = x.eval_at(t, first(t, from)).unwrap()
+    var sb = str_builder()
+
+    ns match
+        NodeSet(nodes) ->
+            for k in 0..<nodes.len()
+                if k > 0 then sb.push(" ")
+                sb.push(string_value(t, nodes[k]))
+        _ -> sb.push("not a node-set")
+
+    sb.finish()
+
+@test
+the_location_path_examples_select_what_section_2_5_says()
+    val t = book()
+    assert_eq(strings(t, "/doc", "//para"), "p1 p2 p3 p4 p5 p6 p7 p8 p9 p10")
+    assert_eq(strings(t, "/doc", "/doc/chapter[3]/para[2]"), "p6")
+    assert_eq(strings(t, "/doc", "chapter//para"), "p1 p2 p3 p4 p5 p6 p7 p8 p9 p10")
+    assert_eq(strings(t, "/doc", "//chapter[title='Introduction']/para[@type='warning']"), "p1")
+    assert_eq(strings(t, "/doc", "chapter[title]/title"), "Introduction Two Three")
+    assert_eq(strings(t, "/doc", "employee[@secretary and @assistant]"), "E1")
+    assert_eq(strings(t, "/doc", "chapter[title=\"Introduction\"]/title"), "Introduction")
+    assert_eq(strings(t, "/doc", "//olist/item"), "i1")
+    assert_eq(strings(t, "/doc", "child::*[self::chapter or self::appendix][position()=last()]/title"), "A")
+    assert_eq(strings(t, "/doc/chapter[1]", "following-sibling::chapter[position()=1]/title"), "Two")
+    assert_eq(strings(t, "/doc/chapter[3]", "preceding-sibling::chapter[position()=1]/title"), "Two")
+    assert_eq(strings(t, "/doc/chapter[2]", ".//para"), "p3 p4")
+    assert_eq(strings(t, "/doc/chapter[3]/para[2]", "../@type"), "")
+    assert_eq(strings(t, "/doc/chapter[3]/para[2]", "@type"), "warning")
+
+@test
+the_predicate_examples_count_as_section_2_5_says()
+    val t = book()
+    val ch3 = "/doc/chapter[3]"
+    assert_eq(strings(t, ch3, "para[1]"), "p5")
+    assert_eq(strings(t, ch3, "para[last()]"), "p10")
+    assert_eq(strings(t, ch3, "child::para[position()=last()-1]"), "p9")
+    assert_eq(strings(t, ch3, "child::para[position()>1]"), "p6 p7 p8 p9 p10")
+    assert_eq(strings(t, ch3, "para[@type=\"warning\"]"), "p6 p7 p8 p9 p10")
+    assert_eq(strings(t, ch3, "para[@type=\"warning\"][5]"), "p10")
+    assert_eq(strings(t, ch3, "para[5][@type=\"warning\"]"), "p9")
+    assert_eq(strings(t, ch3, "para[1][@type=\"warning\"]"), "")
+
+@test
+double_slash_para_1_is_not_the_first_para()
+    val t = book()
+    assert_eq(strings(t, "/doc", "//para[1]"), "p1 p3 p4 p5")
+    assert_eq(strings(t, "/doc", "/descendant::para[1]"), "p1")
+    assert_eq(strings(t, "/doc", "(//para)[1]"), "p1")
+
+// -- node tests -------------------------------------------------------------------------------------
+
+private mixed() -> Tree = doc("<?top t?><r>a<!--c1--><x/>b<?p1 d1?><?p2 d2?><!--c2--></r>")
+
+@test
+node_type_tests_pick_their_kind()
+    val t = mixed()
+    assert_eq(q(t, "/r/node()"), "\"a\" ! x \"b\" ?p1 ?p2 !")
+    assert_eq(q(t, "/r/text()"), "\"a\" \"b\"")
+    assert_eq(q(t, "/r/comment()"), "! !")
+    assert_eq(q(t, "/r/processing-instruction()"), "?p1 ?p2")
+    assert_eq(q(t, "/r/processing-instruction('p2')"), "?p2")
+    assert_eq(q(t, "/r/processing-instruction('nope')"), "")
+    assert_eq(q(t, "/node()"), "?top r")
+    assert_eq(q(t, "/r/*"), "x")
+
+@test
+a_name_test_matches_the_principal_node_type_only()
+    val t = mixed()
+    assert_eq(q(t, "/r/self::r"), "r")
+    assert_eq(q(t, "/r/p1"), "")
+    assert_eq(q(t, "//processing-instruction()/self::*"), "")
+    assert_eq(q(t, "count(//node()[self::*])"), "2")
+
+private ns_doc() -> Tree =
+    doc("<r xmlns=\"urn:d\" xmlns:p=\"urn:p\" a=\"1\" p:b=\"2\"><s xmlns:p=\"urn:p2\" xmlns:q=\"urn:q\" c=\"3\"/><t xmlns=\"\"/></r>")
+
+private ns_map() -> Map[string, string]
+    var m = map[string, string]()
+    m.put("d", "urn:d")
+    m.put("p", "urn:p")
+    m.put("p2", "urn:p2")
+    m
+
+private qn(t: Tree, expr: string) -> string = at_node(t, tree_node(0), expr, ns_map())
+
+@test
+names_match_by_namespace_uri_not_by_prefix()
+    val t = ns_doc()
+    assert_eq(qn(t, "/r"), "")
+    assert_eq(qn(t, "/d:r"), "r")
+    assert_eq(qn(t, "/d:r/d:s"), "s")
+    assert_eq(qn(t, "/d:r/t"), "t")
+    assert_eq(qn(t, "/d:r/d:*"), "s")
+    assert_eq(qn(t, "/d:r/p:*"), "")
+    assert_eq(qn(t, "/*/*"), "s t")
+
+@test
+the_attribute_axis_holds_the_attributes_and_not_the_declarations()
+    val t = ns_doc()
+    assert_eq(qn(t, "/d:r/@*"), "@a @p:b")
+    assert_eq(qn(t, "/d:r/@p:b"), "@p:b")
+    assert_eq(qn(t, "/d:r/@b"), "")
+    assert_eq(qn(t, "/d:r/@p:*"), "@p:b")
+    assert_eq(qn(t, "/d:r/attribute::node()"), "@a @p:b")
+    assert_eq(qn(t, "/d:r/@text()"), "")
+    assert_eq(qn(t, "string(/d:r/@p:b)"), "'2'")
+    assert_eq(qn(t, "namespace-uri(/d:r/@p:b)"), "'urn:p'")
+    assert_eq(qn(t, "local-name(/d:r/@p:b)"), "'b'")
+    assert_eq(qn(t, "name(/d:r/@p:b)"), "'p:b'")
+    assert_eq(qn(t, "namespace-uri(/d:r/@a)"), "''")
+
+@test
+the_namespace_axis_holds_every_namespace_in_scope()
+    val t = ns_doc()
+    assert_eq(qn(t, "/d:r/namespace::*"), "ns: ns:p ns:xml")
+    assert_eq(qn(t, "/d:r/d:s/namespace::*"), "ns:p ns:q ns: ns:xml")
+    assert_eq(qn(t, "/d:r/t/namespace::*"), "ns:p ns:xml")
+    assert_eq(qn(t, "string(/d:r/d:s/namespace::p)"), "'urn:p2'")
+    assert_eq(qn(t, "string(/d:r/namespace::xml)"), "'http://www.w3.org/XML/1998/namespace'")
+    assert_eq(qn(t, "/d:r/namespace::node()"), "ns: ns:p ns:xml")
+    assert_eq(qn(t, "/d:r/namespace::p:x"), "")
+    assert_eq(qn(t, "count(/d:r/@*/namespace::*)"), "0")
+    assert_eq(qn(t, "name(/d:r/namespace::p)"), "'p'")
+    assert_eq(qn(t, "local-name(/d:r/namespace::p)"), "'p'")
+    assert_eq(qn(t, "namespace-uri(/d:r/namespace::p)"), "''")
+
+@test
+namespace_and_attribute_nodes_sit_between_their_element_and_its_children()
+    val t = ns_doc()
+    assert_eq(qn(t, "/d:r/d:s | /d:r/@a | /d:r/namespace::p | /d:r | /d:r/@p:b | /d:r/namespace::xml"),
+        "r ns:p ns:xml @a @p:b s")
+    assert_eq(qn(t, "/d:r/@a/.."), "r")
+    assert_eq(qn(t, "/d:r/namespace::p/.."), "r")
+    assert_eq(qn(t, "/d:r/@a/following::*"), "s t")
+    assert_eq(qn(t, "/d:r/@a/following::node()"), "s t")
+    assert_eq(qn(t, "/d:r/d:s/@c/preceding::node()"), "")
+    assert_eq(qn(t, "/d:r/d:s/@c/ancestor::*"), "r s")
+    assert_eq(qn(t, "(/d:r//@*)[last()]"), "@c")
+
+@test
+a_tree_read_without_namespaces_keeps_xmlns_out_of_the_attribute_axis()
+    val opts = ParseOptions(false, false, false, MAX_DEPTH, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)
+    val t = parse_with("<r xmlns=\"urn:d\" xmlns:p=\"urn:p\" a=\"1\"/>", true, opts).unwrap()
+    assert_eq(q(t, "/r/@*"), "@a")
+    assert_eq(q(t, "/r/namespace::*"), "ns:xml")

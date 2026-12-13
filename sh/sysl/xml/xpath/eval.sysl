@@ -1,0 +1,942 @@
+module sh.sysl.xml.xpath
+
+import sysl.buf.{Buf, buf}
+import sysl.container.{Map, map}
+import sysl.slices.sort_by
+import sysl.text.{StrBuilder, chars_of, parse_real, str_builder}
+import sh.sysl.xml.{Tree, NodeKind, NsDecl, NO_NODE, XML_NS, DocumentNode, ElementNode, TextNode, CDataNode, CommentNode, PiNode}
+
+// Evaluating a compiled expression against a tree: XPath 1.0's data model (§5) laid over `Tree`, the
+// thirteen axes, the four types and their conversions, and the core function library (§4).
+
+/** Which of XPath's nodes an `XNode` is: one of the tree's own, or one of the two kinds the tree
+ * keeps inside an element rather than as nodes of their own.
+ */
+enum XKind
+    TreeNode
+    NamespaceNode
+    AttributeNode
+
+/** An XPath node. The tree holds elements, text, comments, processing instructions and the root as
+ * nodes with indices, and keeps an element's attributes and namespace declarations inside the element;
+ * XPath has a node for each attribute and for each namespace in scope on each element. So an `XNode`
+ * is a tree node (`kind == TreeNode`, `node` its index, `index` 0), or the `index`th attribute of
+ * element `node` (`AttributeNode`, an index into its `attrs`), or the `index`th of the namespaces in
+ * scope on element `node` (`NamespaceNode`, an index into `in_scope_namespaces(tree, node)`).
+ *
+ * **Document order is exact** (§5): a node precedes its children; an element's namespace nodes come
+ * right after it, then its attribute nodes, and only then its children. Comparing two `XNode`s is
+ * comparing the pair (the preorder position of `node`, then the kind in that order, then `index`).
+ */
+struct XNode derives Eq
+    node: usize
+    kind: XKind
+    index: usize
+
+/** The tree node `i` as an XPath node. */
+tree_node(i: usize) -> XNode = XNode(i, TreeNode, 0)
+
+/** The value of an XPath expression: one of §1's four types. A node-set is always in document order
+ * and holds no node twice.
+ */
+enum XPathValue
+    NodeSet(nodes: Buf[XNode])
+    Str(s: string)
+    Num(n: real)
+    Bool(b: bool)
+
+/** No variables at all, for `eval`'s default. */
+no_vars() -> Map[string, XPathValue] = map[string, XPathValue]()
+
+// -- numbers and strings ------------------------------------------------------------------------------
+
+/** A number as `string()` writes it (§4.2): `NaN`, `Infinity`, `-Infinity`; `0` for either zero; an
+ * integer with no decimal point and no leading zeros; anything else with at least one digit before
+ * the point and as many digits after it as tell it apart from every other double, never in exponent
+ * form. A minus sign stands before a negative value.
+ */
+number_to_string(x: real) -> string =
+    if x.is_nan() then "NaN"
+    else if x == real.infinity then "Infinity"
+    else if x == -real.infinity then "-Infinity"
+    else if x == 0.0 then "0"
+    else s"$x"
+
+/** A string as `number()` reads it (§4.4): optional whitespace, an optional minus, a `Number`
+ * (digits with an optional point and fraction, or a point and digits) and optional whitespace. Anything
+ * else, the empty string among it, is NaN. `-0` is negative zero.
+ */
+string_to_number(s: string) -> real
+    val b = s.bytes
+    var i: usize = 0
+    var j = b.len
+
+    while i < j && is_xpath_space(b[i])
+        i += 1
+    while j > i && is_xpath_space(b[j - 1])
+        j -= 1
+
+    val neg = i < j && b[i] == u8('-')
+
+    if neg then i += 1
+
+    val start = i
+    var digits: usize = 0
+
+    while i < j && b[i] >= u8('0') && b[i] <= u8('9')
+        i += 1
+        digits += 1
+
+    if i < j && b[i] == u8('.')
+        i += 1
+        while i < j && b[i] >= u8('0') && b[i] <= u8('9')
+            i += 1
+            digits += 1
+
+    if digits == 0 || i != j then return real.nan
+
+    var t = s[start..<j]
+
+    if t.starts_with(".") then t = "0" + t
+    if t.ends_with(".") then t = t + "0"
+
+    val v = parse_real(t).unwrap()
+
+    if neg then -v else v
+end string_to_number
+
+/** XPath's `round` (§4.4): the closest integer, a half going towards positive infinity; NaN, the
+ * infinities and either zero are themselves, and a value in [-0.5, 0) is negative zero.
+ */
+xpath_round(x: real) -> real
+    if x.is_nan() || x.is_infinite() || x == 0.0 then return x
+    if x < 0.0 && x >= -0.5 then return -0.0
+
+    val f = x.floor()
+
+    if x - f >= 0.5 then f + 1.0 else f
+
+/** The characters of `s`, as code points. */
+private code_points(s: string) -> Buf[char]
+    val out = buf[char]()
+
+    for c in chars_of(s.bytes)
+        out.push(c)
+
+    out
+
+private from_chars(cs: Buf[char], lo: usize, hi: usize) -> string
+    var sb = str_builder()
+
+    for k in lo..<hi
+        sb.push_char(cs[k])
+
+    sb.finish()
+
+private lower_ascii(s: string) -> string = s.to_lower()
+
+// -- the data model -----------------------------------------------------------------------------------
+
+/** The namespaces in scope on element `el` (§5.4), in the order its namespace nodes have: those it
+ * declares itself in the order written, then each ancestor's that no nearer declaration of the prefix
+ * hides, then `xml`, which is always in scope. A default namespace undeclared with `xmlns=""` is not
+ * in scope. A tree read with namespaces off has no declarations, and so only `xml`.
+ */
+in_scope_namespaces(tree: Tree, el: usize) -> Buf[NsDecl]
+    val out = buf[NsDecl]()
+    val seen = buf[string]()
+    var e = el
+
+    while e != NO_NODE
+        if tree.nodes[e].kind == ElementNode
+            for d in tree.nodes[e].ns
+                var hidden = false
+
+                for p in seen
+                    if p == d.prefix then hidden = true
+
+                if !hidden
+                    seen.push(d.prefix)
+                    if d.uri.len > 0 && d.prefix != "xml" then out.push(d)
+
+        e = tree.nodes[e].parent
+
+    out.push(NsDecl("xml", XML_NS))
+    out
+
+private is_text_kind(k: NodeKind) -> bool = k == TextNode || k == CDataNode
+
+/** Whether an attribute is one XPath sees: an `xmlns` or `xmlns:p` attribute, which a tree read with
+ * namespaces off keeps among the attributes, is a namespace declaration and not an attribute node.
+ */
+private is_attr_node(tree: Tree, el: usize, k: usize) -> bool
+    val q = tree.nodes[el].attrs[k].name.qname
+
+    !(q == "xmlns" || q.starts_with("xmlns:"))
+
+/** Whether tree node `i` is an XPath node of its own. XPath never has two text nodes side by side
+ * (§5.7), and the tree may, where CDATA was kept apart or a tree was built by hand: a run of adjacent
+ * text and CDATA siblings is one XPath text node, the first of the run standing for it, and a run with
+ * no characters at all is no node.
+ */
+private visible(tree: Tree, i: usize) -> bool
+    val n = tree.nodes[i]
+
+    if !is_text_kind(n.kind) then return true
+    if n.prev != NO_NODE && is_text_kind(tree.nodes[n.prev].kind) then return false
+
+    var k = i
+
+    while k != NO_NODE && is_text_kind(tree.nodes[k].kind)
+        if tree.nodes[k].value.len > 0 then return true
+        k = tree.nodes[k].next
+
+    false
+
+/** The text of the run of text siblings that starts at `i`. */
+private text_run(tree: Tree, i: usize) -> string
+    var k = i
+    var sb = str_builder()
+
+    while k != NO_NODE && is_text_kind(tree.nodes[k].kind)
+        sb.push(tree.nodes[k].value)
+        k = tree.nodes[k].next
+
+    sb.finish()
+
+/** The first node of the text run `i` is in: the XPath node it is part of. */
+private[xpath] run_start(tree: Tree, i: usize) -> usize
+    var k = i
+
+    while is_text_kind(tree.nodes[k].kind) && tree.nodes[k].prev != NO_NODE && is_text_kind(tree.nodes[tree.nodes[k].prev].kind)
+        k = tree.nodes[k].prev
+
+    k
+
+/** The string-value of a node (§5): the text of every text descendant in document order for the root
+ * and an element, the text for a text node, the value for an attribute, the URI for a namespace node,
+ * the text of a comment and the data of a processing instruction.
+ */
+string_value(tree: Tree, n: XNode) -> string
+    n.kind match
+        AttributeNode -> return tree.nodes[n.node].attrs[n.index].value
+        NamespaceNode -> return in_scope_namespaces(tree, n.node)[n.index].uri
+        TreeNode -> ()
+
+    val node = tree.nodes[n.node]
+
+    node.kind match
+        TextNode -> text_run(tree, n.node)
+        CDataNode -> text_run(tree, n.node)
+        CommentNode -> node.value
+        PiNode -> node.value
+        _ ->
+            var sb = str_builder()
+            var k = node.first
+
+            while k != NO_NODE
+                val kn = tree.nodes[k]
+
+                if is_text_kind(kn.kind) then sb.push(kn.value)
+                k = next_in_subtree(tree, k, n.node)
+
+            sb.finish()
+end string_value
+
+/** The node after `k` in a preorder walk that stays inside the subtree of `top`, or `NO_NODE`. */
+private next_in_subtree(tree: Tree, k: usize, top: usize) -> usize
+    if tree.nodes[k].first != NO_NODE then return tree.nodes[k].first
+
+    var x = k
+
+    while x != top && x != NO_NODE
+        if tree.nodes[x].next != NO_NODE then return tree.nodes[x].next
+        x = tree.nodes[x].parent
+
+    NO_NODE
+
+/** A node's local name (`local-name()`): an element's or attribute's local part, a processing
+ * instruction's target, a namespace node's prefix; "" for the rest.
+ */
+local_name(tree: Tree, n: XNode) -> string = n.kind match
+    AttributeNode -> tree.nodes[n.node].attrs[n.index].name.local
+    NamespaceNode -> in_scope_namespaces(tree, n.node)[n.index].prefix
+    TreeNode ->
+        val k = tree.nodes[n.node].kind
+
+        if k == ElementNode || k == PiNode then tree.nodes[n.node].name.local else ""
+
+/** A node's namespace URI (`namespace-uri()`): an element's or attribute's; "" for every other kind. */
+namespace_uri(tree: Tree, n: XNode) -> string = n.kind match
+    AttributeNode -> tree.nodes[n.node].attrs[n.index].name.ns
+    NamespaceNode -> ""
+    TreeNode -> if tree.nodes[n.node].kind == ElementNode then tree.nodes[n.node].name.ns else ""
+
+/** A node's qualified name (`name()`): an element's or attribute's as the document wrote it, a
+ * processing instruction's target, a namespace node's prefix; "" for the rest.
+ */
+qualified_name(tree: Tree, n: XNode) -> string = n.kind match
+    AttributeNode -> tree.nodes[n.node].attrs[n.index].name.qname
+    NamespaceNode -> in_scope_namespaces(tree, n.node)[n.index].prefix
+    TreeNode ->
+        val k = tree.nodes[n.node].kind
+
+        if k == ElementNode then tree.nodes[n.node].name.qname
+        else if k == PiNode then tree.nodes[n.node].name.local
+        else ""
+
+// -- conversions --------------------------------------------------------------------------------------
+
+/** `string(v)` (§4.2): a node-set's first node's string-value, or "" for an empty one. */
+string_of(tree: Tree, v: XPathValue) -> string = v match
+    NodeSet(ns) -> if ns.len() == 0 then "" else string_value(tree, ns[0])
+    Str(s) -> s
+    Num(n) -> number_to_string(n)
+    Bool(b) -> if b then "true" else "false"
+
+/** `number(v)` (§4.4). */
+number_of(tree: Tree, v: XPathValue) -> real = v match
+    NodeSet(_) -> string_to_number(string_of(tree, v))
+    Str(s) -> string_to_number(s)
+    Num(n) -> n
+    Bool(b) -> if b then 1.0 else 0.0
+
+/** `boolean(v)` (§4.3): a number is true unless zero or NaN, a node-set or string unless empty. */
+boolean_of(v: XPathValue) -> bool = v match
+    NodeSet(ns) -> ns.len() > 0
+    Str(s) -> s.len > 0
+    Num(n) -> n != 0.0 && !n.is_nan()
+    Bool(b) -> b
+
+// -- evaluation -------------------------------------------------------------------------------------
+
+private struct Env
+    tree: Tree
+    x: XPath
+    vars: Map[string, XPathValue]
+    rank: Buf[usize]
+
+    /** Whether `a` comes before `b` in document order. */
+    before(self, a: XNode, b: XNode) -> bool
+        val ra = self.rank[a.node]
+        val rb = self.rank[b.node]
+
+        if ra != rb then return ra < rb
+
+        val ka = int(a.kind)
+        val kb = int(b.kind)
+
+        if ka != kb then return ka < kb
+        a.index < b.index
+
+    /** `nodes` in document order with each node once. */
+    normalize(self, nodes: Buf[XNode]) -> Buf[XNode]
+        var sorted = true
+
+        for k in 1..<nodes.len()
+            if !self.before(nodes[k - 1], nodes[k]) then sorted = false
+
+        if sorted then return nodes
+
+        val env = self
+
+        sort_by(nodes.view_mut(), (a, b) -> env.before(a, b))
+
+        val out = buf[XNode]()
+
+        for n in nodes
+            if out.len() == 0 || out[out.len() - 1] != n then out.push(n)
+
+        out
+
+    push_tree(self, out: Buf[XNode], i: usize)
+        if visible(self.tree, i) then out.push(tree_node(i))
+
+    /** Every node of the subtree under tree node `i`, `i` itself not among them, in document order. */
+    push_descendants(self, out: Buf[XNode], i: usize)
+        var k = self.tree.nodes[i].first
+
+        while k != NO_NODE
+            self.push_tree(out, k)
+            k = next_in_subtree(self.tree, k, i)
+
+    /** The nodes on `axis` from `n`, in document order. */
+    axis_nodes(self, axis: Axis, n: XNode) -> Buf[XNode]
+        val out = buf[XNode]()
+        val t = self.tree
+        val own = n.kind == TreeNode
+
+        axis match
+            SelfAxis -> out.push(n)
+            ChildAxis ->
+                if own
+                    var k = t.nodes[n.node].first
+
+                    while k != NO_NODE
+                        self.push_tree(out, k)
+                        k = t.nodes[k].next
+            DescendantAxis -> if own then self.push_descendants(out, n.node)
+            DescendantOrSelfAxis ->
+                out.push(n)
+                if own then self.push_descendants(out, n.node)
+            ParentAxis ->
+                if !own then out.push(tree_node(n.node))
+                else if t.nodes[n.node].parent != NO_NODE then out.push(tree_node(t.nodes[n.node].parent))
+            AncestorAxis -> self.push_ancestors(out, n)
+            AncestorOrSelfAxis ->
+                self.push_ancestors(out, n)
+                out.push(n)
+            FollowingSiblingAxis ->
+                if own
+                    var k = t.nodes[n.node].next
+
+                    while k != NO_NODE
+                        self.push_tree(out, k)
+                        k = t.nodes[k].next
+            PrecedingSiblingAxis ->
+                if own
+                    val sibs = buf[usize]()
+                    var k = t.nodes[n.node].prev
+
+                    while k != NO_NODE
+                        sibs.push(k)
+                        k = t.nodes[k].prev
+
+                    var j = sibs.len()
+
+                    while j > 0
+                        j -= 1
+                        self.push_tree(out, sibs[j])
+            FollowingAxis ->
+                // An attribute's or namespace node's following nodes are its element's descendants
+                // and what follows the element; a tree node's start after its own subtree.
+                if !own then self.push_descendants(out, n.node)
+
+                var x = n.node
+
+                while x != NO_NODE
+                    var k = t.nodes[x].next
+
+                    while k != NO_NODE
+                        self.push_tree(out, k)
+                        self.push_descendants(out, k)
+                        k = t.nodes[k].next
+
+                    x = t.nodes[x].parent
+            PrecedingAxis ->
+                // Everything before the node but its ancestors: each ancestor's (and the node's own)
+                // earlier siblings, with their subtrees. For an attribute or namespace node, that is
+                // what precedes its element.
+                val chain = buf[usize]()
+                var x = n.node
+
+                while x != NO_NODE
+                    chain.push(x)
+                    x = t.nodes[x].parent
+
+                var j = chain.len()
+
+                while j > 0
+                    j -= 1
+
+                    var k = t.nodes[chain[j]].parent
+
+                    if k != NO_NODE
+                        k = t.nodes[k].first
+                        while k != chain[j]
+                            self.push_tree(out, k)
+                            self.push_descendants(out, k)
+                            k = t.nodes[k].next
+            AttributeAxis ->
+                if own && t.nodes[n.node].kind == ElementNode
+                    for k in 0..<t.nodes[n.node].attrs.len()
+                        if is_attr_node(t, n.node, k) then out.push(XNode(n.node, AttributeNode, k))
+            NamespaceAxis ->
+                if own && t.nodes[n.node].kind == ElementNode
+                    val scope = in_scope_namespaces(t, n.node)
+
+                    for k in 0..<scope.len()
+                        out.push(XNode(n.node, NamespaceNode, k))
+
+        out
+    end axis_nodes
+
+    /** `n`'s ancestors, the root first. */
+    push_ancestors(self, out: Buf[XNode], n: XNode)
+        val chain = buf[usize]()
+        var x = if n.kind == TreeNode then self.tree.nodes[n.node].parent else n.node
+
+        while x != NO_NODE
+            chain.push(x)
+            x = self.tree.nodes[x].parent
+
+        var j = chain.len()
+
+        while j > 0
+            j -= 1
+            out.push(tree_node(chain[j]))
+
+    /** Whether `n` passes `test` on an axis whose principal node type is `principal`. */
+    passes(self, test: NodeTest, principal: XKind, n: XNode) -> bool
+        val t = self.tree
+
+        test match
+            AnyNode -> true
+            TextTest -> n.kind == TreeNode && is_text_kind(t.nodes[n.node].kind)
+            CommentTest -> n.kind == TreeNode && t.nodes[n.node].kind == CommentNode
+            PiTest(has, target) ->
+                n.kind == TreeNode && t.nodes[n.node].kind == PiNode && (!has || t.nodes[n.node].name.local == target)
+            AnyName -> self.is_principal(principal, n)
+            NsName(ns) -> self.is_principal(principal, n) && namespace_uri(t, n) == ns
+            QName(ns, local) -> self.is_principal(principal, n) && local_name(t, n) == local && namespace_uri(t, n) == ns
+
+    is_principal(self, principal: XKind, n: XNode) -> bool =
+        if n.kind != principal then false
+        else if principal == TreeNode then self.tree.nodes[n.node].kind == ElementNode
+        else true
+
+    /** `nodes` kept where each predicate holds, in turn: a number is compared with the proximity
+     * position, anything else converted to a boolean (§2.4). `nodes` is in the axis's order.
+     */
+    filter(self, nodes: Buf[XNode], preds: Buf[usize]) -> Result[Buf[XNode], XPathError]
+        var cur = nodes
+
+        for p in preds
+            val kept = buf[XNode]()
+            val size = cur.len()
+
+            for k in 0..<size
+                val v = self.eval(p, cur[k], k + 1, size)?
+
+                val keep = v match
+                    Num(x) -> x == real(k + 1)
+                    _ -> boolean_of(v)
+
+                if keep then kept.push(cur[k])
+
+            cur = kept
+
+        Ok(cur)
+
+    step(self, s: Step, input: Buf[XNode]) -> Result[Buf[XNode], XPathError]
+        val principal = if s.axis == AttributeAxis then AttributeNode else if s.axis == NamespaceAxis then NamespaceNode else TreeNode
+        val reverse = s.axis == AncestorAxis || s.axis == AncestorOrSelfAxis || s.axis == PrecedingAxis ||
+            s.axis == PrecedingSiblingAxis
+        val out = buf[XNode]()
+
+        for n in input
+            val all = self.axis_nodes(s.axis, n)
+            val sel = buf[XNode]()
+
+            if reverse
+                var j = all.len()
+
+                while j > 0
+                    j -= 1
+                    if self.passes(s.test, principal, all[j]) then sel.push(all[j])
+            else
+                for m in all
+                    if self.passes(s.test, principal, m) then sel.push(m)
+
+            for m in self.filter(sel, s.preds)?
+                out.push(m)
+
+        Ok(self.normalize(out))
+
+    nodes_of(self, v: XPathValue, e: usize, what: string) -> Result[Buf[XNode], XPathError] = v match
+        NodeSet(ns) -> Ok(ns)
+        _ -> Err(XPathError("type", s"$what needs a node-set", self.x.starts[e]))
+
+    eval(self, e: usize, c: XNode, pos: usize, size: usize) -> Result[XPathValue, XPathError]
+        self.x.exprs[e] match
+            Literal(s) -> Ok(Str(s))
+            Number(n) -> Ok(Num(n))
+            VarRef(name) -> self.vars.get(name) match
+                Some(v) -> Ok(v)
+                None -> Err(XPathError("variable", s"the variable '$name' is not bound", self.x.starts[e]))
+            Negate(a) ->
+                val v = self.eval(a, c, pos, size)?
+
+                Ok(Num(-number_of(self.tree, v)))
+            Binary(op, l, r) -> self.binary(op, l, r, c, pos, size)
+            Call(f, args) -> self.call(f, args, c, pos, size)
+            Filter(p, preds) ->
+                val v = self.eval(p, c, pos, size)?
+                val ns = self.nodes_of(v, e, "a predicate")?
+
+                Ok(NodeSet(self.filter(ns, preds)?))
+            Path(filter, absolute, steps) ->
+                var cur = buf[XNode]()
+
+                if filter != NO_EXPR
+                    val v = self.eval(filter, c, pos, size)?
+
+                    cur = self.nodes_of(v, e, "a location step")?
+                else if absolute
+                    cur.push(tree_node(0))
+                else
+                    cur.push(c)
+
+                for s in steps
+                    cur = self.step(s, cur)?
+
+                Ok(NodeSet(cur))
+
+    binary(self, op: string, l: usize, r: usize, c: XNode, pos: usize, size: usize) -> Result[XPathValue, XPathError]
+        if op == "or"
+            if boolean_of(self.eval(l, c, pos, size)?) then return Ok(Bool(true))
+            return Ok(Bool(boolean_of(self.eval(r, c, pos, size)?)))
+
+        if op == "and"
+            if !boolean_of(self.eval(l, c, pos, size)?) then return Ok(Bool(false))
+            return Ok(Bool(boolean_of(self.eval(r, c, pos, size)?)))
+
+        val a = self.eval(l, c, pos, size)?
+        val b = self.eval(r, c, pos, size)?
+
+        if op == "|"
+            val x = self.nodes_of(a, l, "'|'")?
+            val y = self.nodes_of(b, r, "'|'")?
+            val all = buf[XNode]()
+
+            for n in x
+                all.push(n)
+            for n in y
+                all.push(n)
+
+            return Ok(NodeSet(self.normalize(all)))
+
+        if op == "+" || op == "-" || op == "*" || op == "div" || op == "mod"
+            return Ok(Num(arith(op, number_of(self.tree, a), number_of(self.tree, b))))
+
+        Ok(Bool(self.compare(op, a, b)))
+
+    /** A comparison (§3.4), a node-set on either side compared node by node. */
+    compare(self, op: string, a: XPathValue, b: XPathValue) -> bool
+        a match
+            NodeSet(xs) -> b match
+                NodeSet(ys) ->
+                    val sy = buf[string]()
+
+                    for y in ys
+                        sy.push(string_value(self.tree, y))
+
+                    for x in xs
+                        val sx = Str(string_value(self.tree, x))
+
+                        for s in sy
+                            if compare_atoms(op, sx, Str(s)) then return true
+
+                    false
+                Bool(_) -> compare_atoms(op, Bool(xs.len() > 0), b)
+                _ ->
+                    for x in xs
+                        if compare_atoms(op, Str(string_value(self.tree, x)), b) then return true
+                    false
+            _ -> b match
+                NodeSet(_) -> self.compare(flip(op), b, a)
+                _ -> compare_atoms(op, a, b)
+
+    arg(self, args: Buf[usize], k: usize, c: XNode, pos: usize, size: usize) -> Result[XPathValue, XPathError] =
+        self.eval(args[k], c, pos, size)
+
+    arg_str(self, args: Buf[usize], k: usize, c: XNode, pos: usize, size: usize) -> Result[string, XPathError] =
+        Ok(string_of(self.tree, self.eval(args[k], c, pos, size)?))
+
+    arg_num(self, args: Buf[usize], k: usize, c: XNode, pos: usize, size: usize) -> Result[real, XPathError] =
+        Ok(number_of(self.tree, self.eval(args[k], c, pos, size)?))
+
+    /** The node a name function asks about: the first of its argument, or the context node; `None` for
+     * an empty node-set.
+     */
+    name_arg(self, f: string, args: Buf[usize], c: XNode, pos: usize, size: usize) -> Result[Option[XNode], XPathError]
+        if args.len() == 0 then return Ok(Some(c))
+
+        val ns = self.nodes_of(self.eval(args[0], c, pos, size)?, args[0], s"$f()")?
+
+        Ok(if ns.len() == 0 then None else Some(ns[0]))
+
+    call(self, f: string, args: Buf[usize], c: XNode, pos: usize, size: usize) -> Result[XPathValue, XPathError]
+        val t = self.tree
+
+        // Node-set functions (§4.1).
+        if f == "last" then return Ok(Num(real(size)))
+        if f == "position" then return Ok(Num(real(pos)))
+        if f == "count"
+            val ns = self.nodes_of(self.arg(args, 0, c, pos, size)?, args[0], "count()")?
+
+            return Ok(Num(real(ns.len())))
+        if f == "id" then return Ok(NodeSet(self.id(self.arg(args, 0, c, pos, size)?)))
+        if f == "local-name"
+            return Ok(Str(self.name_arg(f, args, c, pos, size)? match
+                Some(n) -> local_name(t, n)
+                None -> ""))
+        if f == "namespace-uri"
+            return Ok(Str(self.name_arg(f, args, c, pos, size)? match
+                Some(n) -> namespace_uri(t, n)
+                None -> ""))
+        if f == "name"
+            return Ok(Str(self.name_arg(f, args, c, pos, size)? match
+                Some(n) -> qualified_name(t, n)
+                None -> ""))
+
+        // String functions (§4.2).
+        if f == "string"
+            if args.len() == 0 then return Ok(Str(string_value(t, c)))
+            return Ok(Str(self.arg_str(args, 0, c, pos, size)?))
+        if f == "concat"
+            var sb = str_builder()
+
+            for k in 0..<args.len()
+                sb.push(self.arg_str(args, k, c, pos, size)?)
+
+            return Ok(Str(sb.finish()))
+        if f == "starts-with"
+            val s = self.arg_str(args, 0, c, pos, size)?
+
+            return Ok(Bool(s.starts_with(self.arg_str(args, 1, c, pos, size)?)))
+        if f == "contains"
+            val s = self.arg_str(args, 0, c, pos, size)?
+
+            return Ok(Bool(s.contains(self.arg_str(args, 1, c, pos, size)?)))
+        if f == "substring-before" || f == "substring-after"
+            val s = self.arg_str(args, 0, c, pos, size)?
+            val needle = self.arg_str(args, 1, c, pos, size)?
+
+            return Ok(Str(s.index_of(needle) match
+                Some(k) -> if f == "substring-before" then s[0..<k] else s[k + needle.len..<s.len]
+                None -> ""))
+        if f == "substring"
+            val cs = code_points(self.arg_str(args, 0, c, pos, size)?)
+            val start = xpath_round(self.arg_num(args, 1, c, pos, size)?)
+            val end = if args.len() == 3 then start + xpath_round(self.arg_num(args, 2, c, pos, size)?) else real.infinity
+            var sb = str_builder()
+
+            for k in 0..<cs.len()
+                val p = real(k + 1)
+
+                if p >= start && p < end then sb.push_char(cs[k])
+
+            return Ok(Str(sb.finish()))
+        if f == "string-length"
+            val s = if args.len() == 0 then string_value(t, c) else self.arg_str(args, 0, c, pos, size)?
+
+            return Ok(Num(real(code_points(s).len())))
+        if f == "normalize-space"
+            val s = if args.len() == 0 then string_value(t, c) else self.arg_str(args, 0, c, pos, size)?
+
+            return Ok(Str(normalize_space(s)))
+        if f == "translate"
+            val s = code_points(self.arg_str(args, 0, c, pos, size)?)
+            val from = code_points(self.arg_str(args, 1, c, pos, size)?)
+            val to = code_points(self.arg_str(args, 2, c, pos, size)?)
+            var sb = str_builder()
+
+            for ch in s
+                var at = from.len()
+
+                for k in 0..<from.len()
+                    if at == from.len() && from[k] == ch then at = k
+
+                if at == from.len() then sb.push_char(ch)
+                else if at < to.len() then sb.push_char(to[at])
+
+            return Ok(Str(sb.finish()))
+
+        // Boolean functions (§4.3).
+        if f == "boolean" then return Ok(Bool(boolean_of(self.arg(args, 0, c, pos, size)?)))
+        if f == "not" then return Ok(Bool(!boolean_of(self.arg(args, 0, c, pos, size)?)))
+        if f == "true" then return Ok(Bool(true))
+        if f == "false" then return Ok(Bool(false))
+        if f == "lang" then return Ok(Bool(self.lang(c, self.arg_str(args, 0, c, pos, size)?)))
+
+        // Number functions (§4.4).
+        if f == "number"
+            if args.len() == 0 then return Ok(Num(string_to_number(string_value(t, c))))
+            return Ok(Num(self.arg_num(args, 0, c, pos, size)?))
+        if f == "sum"
+            val ns = self.nodes_of(self.arg(args, 0, c, pos, size)?, args[0], "sum()")?
+            var total = 0.0
+
+            for n in ns
+                total = add_num(total, string_to_number(string_value(t, n)))
+
+            return Ok(Num(total))
+        if f == "floor" then return Ok(Num(self.arg_num(args, 0, c, pos, size)?.floor()))
+        if f == "ceiling" then return Ok(Num(self.arg_num(args, 0, c, pos, size)?.ceil()))
+        Ok(Num(xpath_round(self.arg_num(args, 0, c, pos, size)?)))
+    end call
+
+    /** `lang(s)` (§4.3): the `xml:lang` of the context node or its nearest ancestor that has one is `s`,
+     * or `s` followed by `-` and a suffix, ignoring case.
+     */
+    lang(self, c: XNode, want: string) -> bool
+        val t = self.tree
+        var x = c.node
+
+        while x != NO_NODE
+            if t.nodes[x].kind == ElementNode
+                for a in t.nodes[x].attrs
+                    if a.name.is(XML_NS, "lang") || a.name.qname == "xml:lang"
+                        val have = lower_ascii(a.value)
+                        val w = lower_ascii(want)
+
+                        return have == w || (have.starts_with(w) && have.len > w.len && have.bytes[w.len] == u8('-'))
+
+            x = t.nodes[x].parent
+
+        false
+
+    /** `id(v)` (§4.1): the elements whose `ID`-typed attribute, as the internal subset declares, holds
+     * one of the whitespace-separated tokens of `v` -- of each node's string-value, for a node-set.
+     */
+    id(self, v: XPathValue) -> Buf[XNode]
+        val tokens = buf[string]()
+
+        v match
+            NodeSet(ns) ->
+                for n in ns
+                    split_tokens(string_value(self.tree, n), tokens)
+            _ -> split_tokens(string_of(self.tree, v), tokens)
+
+        val out = buf[XNode]()
+        val t = self.tree
+
+        if t.ids.len() == 0 || tokens.len() == 0 then return out
+
+        for i in 0..<t.len()
+            if t.nodes[i].kind == ElementNode
+                var hit = false
+
+                for a in t.nodes[i].attrs
+                    for d in t.ids
+                        if !hit && d.element == t.nodes[i].name.qname && d.attr == a.name.qname
+                            for w in tokens
+                                if w == a.value then hit = true
+
+                if hit then out.push(tree_node(i))
+
+        self.normalize(out)
+end Env
+
+/** The arithmetic operators (§3.5), IEEE 754 throughout: `div` divides, `mod` is the remainder of a
+ * division that truncates, keeping the sign of the dividend, as `fmod` does. Each is its own call, so
+ * no multiply is fused into an add that consumes it.
+ */
+private arith(op: string, a: real, b: real) -> real =
+    if op == "+" then add_num(a, b)
+    else if op == "-" then a - b
+    else if op == "*" then a * b
+    else if op == "div" then a / b
+    else a.fmod(b)
+
+private add_num(a: real, b: real) -> real = a + b
+
+/** The comparison with its operands swapped: `a < b` is `b > a`. */
+private flip(op: string) -> string =
+    if op == "<" then ">" else if op == ">" then "<" else if op == "<=" then ">=" else if op == ">=" then "<=" else op
+
+/** A comparison of two values neither of which is a node-set (§3.4): `=` and `!=` compare as booleans
+ * if either is one, else as numbers if either is one, else as strings; the four orderings always
+ * compare numbers.
+ */
+private compare_atoms(op: string, a: XPathValue, b: XPathValue) -> bool
+    if op == "=" || op == "!="
+        val eq =
+            if a is Bool(_) || b is Bool(_) then boolean_of(a) == boolean_of(b)
+            else if a is Num(_) || b is Num(_) then atom_num(a) == atom_num(b)
+            else atom_str(a) == atom_str(b)
+
+        return if op == "=" then eq else !eq
+
+    val x = atom_num(a)
+    val y = atom_num(b)
+
+    if op == "<" then x < y else if op == "<=" then x <= y else if op == ">" then x > y else x >= y
+
+private atom_num(v: XPathValue) -> real = v match
+    Str(s) -> string_to_number(s)
+    Num(n) -> n
+    Bool(b) -> if b then 1.0 else 0.0
+    NodeSet(_) -> real.nan
+
+private atom_str(v: XPathValue) -> string = v match
+    Str(s) -> s
+    Num(n) -> number_to_string(n)
+    Bool(b) -> if b then "true" else "false"
+    NodeSet(_) -> ""
+
+/** `s` with leading and trailing whitespace removed and each run inside it made one space. */
+private normalize_space(s: string) -> string
+    var sb = str_builder()
+    var pending = false
+    var any = false
+    val b = s.bytes
+    var i: usize = 0
+    var from: usize = 0
+
+    while i < b.len
+        if is_xpath_space(b[i])
+            if i > from
+                if pending then sb.push(" ")
+                sb.push(s[from..<i])
+                any = true
+            pending = any
+            i += 1
+            from = i
+        else
+            i += 1
+
+    if i > from
+        if pending then sb.push(" ")
+        sb.push(s[from..<i])
+
+    sb.finish()
+
+private split_tokens(s: string, out: Buf[string])
+    val b = s.bytes
+    var i: usize = 0
+
+    while i < b.len
+        while i < b.len && is_xpath_space(b[i])
+            i += 1
+
+        val from = i
+
+        while i < b.len && !is_xpath_space(b[i])
+            i += 1
+
+        if i > from then out.push(s[from..<i])
+
+/** Each tree node's position in a preorder walk of the whole tree, by index. */
+private preorder(tree: Tree) -> Buf[usize]
+    val rank = buf[usize]()
+
+    for _ in 0..<tree.len()
+        rank.push(0)
+
+    var k: usize = 0
+    var r: usize = 0
+
+    while k != NO_NODE
+        rank[k] = r
+        r += 1
+        k = next_in_subtree(tree, k, 0)
+
+    rank
+
+/** `x` evaluated with `context` as the context node; a context the tree does not have is `context`.
+ * An attribute or namespace node must name an attribute or in-scope namespace its element has.
+ */
+private[xpath] evaluate(x: XPath, tree: Tree, context: XNode, vars: Map[string, XPathValue]) -> Result[XPathValue, XPathError]
+    val bad = context.node >= tree.len() || (context.kind match
+        TreeNode -> false
+        AttributeNode -> tree.nodes[context.node].kind != ElementNode || context.index >= tree.nodes[context.node].attrs.len()
+        NamespaceNode -> tree.nodes[context.node].kind != ElementNode ||
+            context.index >= in_scope_namespaces(tree, context.node).len())
+
+    if bad then return Err(XPathError("context", "the tree has no such node", 0))
+
+    val env = Env(tree, x, vars, preorder(tree))
+
+    env.eval(x.root, context, 1, 1)

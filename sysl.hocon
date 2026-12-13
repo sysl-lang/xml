@@ -4,19 +4,21 @@
 // its namespace and the internal DTD subset's entities expanded; `reader` hands out a document one
 // `Event` at a time, so a file too large to want as a tree never becomes one; `Tree.serialize` writes
 // a tree back out, and `writer` builds a document from calls into a `string`, the same bytes out for
-// the same calls in. Every refusal is an `XmlError` with a stable `reason`.
+// the same calls in. Every refusal is an `XmlError` with a stable `reason`. `sh.sysl.xml.xpath` is
+// XPath 1.0 over a tree: `compile` an expression once, `eval` it against any tree.
 //
 // This is the block a consumer writes to reach it:
 //
 //     dependencies {
-//       xml { git = "github.com/sysl-lang/xml", version = "0.2.0" }
+//       xml { git = "github.com/sysl-lang/xml", version = "0.3.0" }
 //     }
 //
-// The coordinate names the package, `xml`; the module a program imports is `sh.sysl.xml`.
+// The coordinate names the package, `xml`; the modules a program imports are `sh.sysl.xml` and
+// `sh.sysl.xml.xpath`.
 
 package {
   name    = "xml"
-  version = "0.2.0"
+  version = "0.3.0"
 
   // **The oldest compiler this builds with**, raised to the one it was last built and tested with.
   sysl = "0.20.0"

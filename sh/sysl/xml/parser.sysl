@@ -70,7 +70,7 @@ struct Node
  * nothing, or there was none), and `standalone` is its `standalone`, `None` where it had none.
  * `skipped` names, in order, the references to entities that were recognised and not expanded:
  * external parsed entities, and entities whose declarations a non-validating processor need not have
- * read.
+ * read. `ids` are the attributes the internal subset declares of type `ID`.
  *
  * **Nodes are indices, not pointers**, so a node knows its parent and siblings (`parent`, `next`,
  * `prev`), which a query walking up or across the tree needs, and a tree is built by `add_*` calls in
@@ -84,6 +84,7 @@ struct Tree
     standalone: Option[bool]
     doctype: Option[Doctype]
     skipped: Buf[string]
+    ids: Buf[IdDecl]
 
     root(self) -> usize = 0
 
@@ -289,7 +290,15 @@ end Tree
 empty_tree() -> Tree
     val nodes = buf[Node]()
     nodes.push(Node(DocumentNode, NO_NODE, NO_NODE, NO_NODE, NO_NODE, NO_NODE, xml_no_name(), "", buf[Attr](), buf[NsDecl]()))
-    Tree(nodes, false, "", "", None, None, buf[string]())
+    Tree(nodes, false, "", "", None, None, buf[string](), buf[IdDecl]())
+
+/** An attribute the internal DTD subset declares of type `ID`: `<!ATTLIST element attr ID ...>`, both
+ * names as written there. The first declaration of an attribute is the one that counts, as XML 1.0
+ * §3.3 says, so a later one naming the same pair adds nothing. XPath's `id()` finds elements by these.
+ */
+struct IdDecl derives Eq
+    element: string
+    attr: string
 
 private xml_no_name() -> Name = name_of("", "", "")
 
@@ -1754,6 +1763,7 @@ private struct XmlParser
             self.require_space("markup_declaration", s"a space must follow the attribute name '$an'")?
 
             var cdata = false
+            var is_id = false
 
             if self.looking_at("CDATA")
                 self.at += 5
@@ -1773,6 +1783,7 @@ private struct XmlParser
                     if !matched && self.looking_at(t)
                         self.at += t.len
                         matched = true
+                        is_id = t == "ID"
 
                 if !matched then return Err(self.err("markup_declaration", s"the attribute '$an' has no valid type"))
 
@@ -1800,7 +1811,9 @@ private struct XmlParser
                 for d in self.attdefs
                     if d.element == el && d.name == an then known = true
 
-                if !known then self.attdefs.push(XmlAttDef(el, an, cdata, has_default, value))
+                if !known
+                    self.attdefs.push(XmlAttDef(el, an, cdata, has_default, value))
+                    if is_id then self.tree.ids.push(IdDecl(el, an))
 
     /** `Name` (notations) or `Nmtoken` (an enumeration) values separated by `|`, the cursor past `(`. */
     enumeration(*self, names: bool) -> Result[unit, XmlError]
