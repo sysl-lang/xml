@@ -169,8 +169,10 @@ hand_built_tree()
 
     assert_eq(t.to_xml(bad).map_err(e -> e.message), Err("`1x` is not an element name"))
     assert_eq(t.to_xml(bad).map_err(e -> e.reason), Err("name"))
-    assert_eq(t.to_xml(orphan).map_err(e -> e.message), Err("`p` cannot be bound to ``"))
+    assert_eq(t.to_xml(orphan).map_err(e -> e.message), Err("the prefix `p` names no namespace"))
     assert_eq(t.to_xml(orphan).map_err(e -> e.reason), Err("namespace"))
+    assert_eq(t.to_xml(bad).map_err(e -> e.node), Err(bad))
+    assert_eq(t.to_xml(orphan).map_err(e -> e.node), Err(orphan))
 end hand_built_tree
 
 @test("two trees that differ anywhere are not the same")

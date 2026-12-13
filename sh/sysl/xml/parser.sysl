@@ -178,19 +178,17 @@ struct Tree
 
         x == NO_NODE && y == NO_NODE
 
-    /** Node `i` written out as XML. The root writes the whole value -- with the XML declaration where
-     * the tree has a version -- and an element writes itself alone, declaring any prefix it uses that
-     * was declared on an ancestor. A DOCTYPE is not written. A tree built by hand can hold a name that
-     * is not one, and that is the error.
+    /** Node `i` written out as XML, as `serialize` writes it under `opts` (`serialize.sysl` has the
+     * rules and the refusals, each naming the node at fault).
      */
-    to_xml(self, i: usize) -> Result[string, XmlError]
-        var w = writer()
-        var scope = buf[NsDecl]()
+    serialize(self, i: usize, opts: SerializeOptions) -> Result[string, XmlError] = serialize_tree(self, i, opts)
 
-        if i == 0 && !self.version.is_empty() then w.declaration(self.standalone)
-
-        write_node(&w, self, i, &scope)
-        w.finish()
+    /** Node `i` written out as XML: `serialize` as content, with the XML declaration where `i` is the
+     * root and the tree has a version. The root writes the whole value, its DOCTYPE too, and an element
+     * writes itself alone, declaring any prefix it uses that was declared on an ancestor.
+     */
+    to_xml(self, i: usize) -> Result[string, XmlError] =
+        serialize_tree(self, i, SerializeOptions(false, i == 0 && !self.version.is_empty(), false))
 
     /** The children of node `i`, in document order. */
     children(self, i: usize) -> Buf[usize]

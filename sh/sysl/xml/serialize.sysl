@@ -1,0 +1,414 @@
+module sh.sysl.xml
+
+import sysl.buf.{Buf, buf}
+import sysl.container.{Set, set}
+import sysl.text.{StrBuilder, str_builder}
+
+// A tree written out as text: `Tree.serialize` and `Tree.to_xml`. What is written parses back, under
+// the options it was parsed with, to the tree it was written from, but for these normalisations:
+// adjacent text nodes merge and empty ones vanish; a CDATA section holding `]]>` or a carriage return
+// is split around them (the `>` and the carriage return written in their own sections or as a
+// reference), so it parses back as more than one node under `keep_cdata` and as the same text without
+// it; a processing instruction's data loses leading white space; the XML declaration is written only
+// when asked for; and indentation adds white-space text that a parse with `strip_whitespace` removes
+// again.
+//
+// A tree that cannot be written as well-formed XML is refused rather than written: a character XML
+// 1.0 does not allow (no reference can spell U+0000–U+0008, U+000B, U+000C, U+000E–U+001F, U+FFFE or
+// U+FFFF), a comment holding `--` or ending in `-`, a processing instruction whose data holds `?>` or
+// whose target is not a name or is `xml` in any case, a name that is not one, conflicting or reserved
+// namespace declarations, or two attributes with one name.
+
+/** How a tree is written. `document` refuses a value that is not a document (reason
+ * `not_a_document`). `declaration` writes an XML declaration first, with the tree's version (`1.0` if
+ * it has none), `encoding="UTF-8"` and the tree's `standalone` if it has one. `indent` puts each child
+ * of an element that holds no text or CDATA on its own line, indented two spaces a level, and
+ * separates top-level nodes by line ends when there is no top-level text; an element with text in it
+ * (mixed content) is written as it is, its descendants too.
+ */
+struct SerializeOptions
+    document: bool
+    declaration: bool
+    indent: bool
+
+/** Content, no declaration, no indentation. */
+serialize_options() -> SerializeOptions = SerializeOptions(false, false, false)
+
+/** The text form of `tree` from node `node` (0 for the whole value): the node and its descendants,
+ * with the namespace declarations its names need. A refusal is an `XmlError` whose `node` is the node
+ * at fault and whose `reason` is one of `invalid_char`, `comment`, `pi`, `name`, `namespace`,
+ * `duplicate_attribute`, `version`, `node` (no such node, or a document node below the root) and
+ * `not_a_document` (when `opts.document` is set and the value is not a document). The whole value is a
+ * document when `is_document()` holds; an element node always is one. A DOCTYPE the tree holds is
+ * written, as it was parsed, before the root element of a whole document.
+ */
+private[xml] serialize_tree(tree: Tree, node: usize, opts: SerializeOptions) -> Result[string, XmlError]
+    var w = TreeWriter(tree, opts, str_builder(), buf[NsDecl](), 0)
+    w.top(node)?
+    Ok(w.out.finish())
+
+/** One serialisation. `scope` is the namespace bindings in force in what has been written so far,
+ * innermost last; `fresh` numbers the prefixes made up for names whose namespace has none in scope.
+ */
+private struct TreeWriter
+    tree: Tree
+    opts: SerializeOptions
+    out: StrBuilder
+    scope: Buf[NsDecl]
+    fresh: usize
+
+    top(*self, node: usize) -> Result[unit, XmlError]
+        if node >= self.tree.len() then return Err(fail_node(node, "node", s"the tree has no node $node"))
+
+        val k = self.tree.kind(node)
+        val is_doc = if node == 0 then self.tree.is_document() else k == ElementNode
+
+        if self.opts.document && !is_doc then return Err(fail_node(node, "not_a_document", "the value is not an XML document"))
+
+        if self.opts.declaration then self.declaration()?
+
+        if k != DocumentNode then return self.node(node, 0, self.opts.indent)
+
+        val indent = self.opts.indent && !self.has_text(0)
+        var first = true
+
+        for c in self.tree.children(0)
+            if indent && !first then self.out.push("\n")
+            first = false
+
+            if node == 0 && is_doc && self.tree.kind(c) == ElementNode then self.doctype(indent)
+
+            self.node(c, 0, indent)?
+
+        Ok(())
+
+    declaration(*self) -> Result[unit, XmlError]
+        val v = if self.tree.version.is_empty() then "1.0" else self.tree.version
+
+        if !version_shape(v) then return Err(fail_node(0, "version", s"`$v` is not an XML version"))
+
+        self.out.push("<?xml version=\"" + v + "\" encoding=\"UTF-8\"")
+
+        self.tree.standalone match
+            Some(sa) -> self.out.push(if sa then " standalone=\"yes\"" else " standalone=\"no\"")
+            None -> ()
+
+        self.out.push("?>")
+        if self.opts.indent then self.out.push("\n")
+        Ok(())
+
+    doctype(*self, indent: bool)
+        self.tree.doctype match
+            None -> ()
+            Some(d) ->
+                self.out.push("<!DOCTYPE " + d.name)
+
+                if !d.public_id.is_empty()
+                    self.out.push(" PUBLIC \"" + d.public_id + "\" " + system_literal(d.system_id))
+                else if !d.system_id.is_empty()
+                    self.out.push(" SYSTEM " + system_literal(d.system_id))
+
+                if !d.subset.is_empty() then self.out.push(" [" + d.subset + "]")
+
+                self.out.push(">")
+                if indent then self.out.push("\n")
+
+    /** Whether node `i` has a text or CDATA child. */
+    has_text(self, i: usize) -> bool
+        var c = self.tree.nodes[i].first
+
+        while c != NO_NODE
+            val k = self.tree.nodes[c].kind
+            if k == TextNode || k == CDataNode then return true
+            c = self.tree.nodes[c].next
+
+        false
+
+    check_chars(self, i: usize, s: string) -> Result[unit, XmlError]
+        for c in s.chars
+            val cp = u32(c)
+            if !xml_is_char(cp) then return Err(fail_node(i, "invalid_char", f"U+$cp%04X cannot be written in XML"))
+
+        Ok(())
+
+    node(*self, i: usize, level: usize, indent: bool) -> Result[unit, XmlError]
+        val n = self.tree.nodes[i]
+
+        n.kind match
+            ElementNode -> self.element(i, level, indent)?
+            TextNode ->
+                self.check_chars(i, n.value)?
+                escape_text(&self.out, n.value)
+            CDataNode ->
+                self.check_chars(i, n.value)?
+                self.cdata(n.value)
+            CommentNode ->
+                self.check_chars(i, n.value)?
+
+                if n.value.contains("--") || n.value.ends_with("-")
+                    return Err(fail_node(i, "comment", "a comment may not hold `--` or end in `-`"))
+
+                self.out.push("<!--" + n.value + "-->")
+            PiNode ->
+                val t = n.name.local
+
+                if !xml_is_name(t) then return Err(fail_node(i, "pi", s"`$t` is not a processing-instruction target"))
+                if t.len == 3 && t.to_lower() == "xml" then return Err(fail_node(i, "pi", "a processing-instruction target may not be `xml`"))
+
+                self.check_chars(i, n.value)?
+                if n.value.contains("?>") then return Err(fail_node(i, "pi", "processing-instruction data may not hold `?>`"))
+
+                self.out.push("<?" + t)
+                if !n.value.is_empty() then self.out.push(" " + n.value)
+                self.out.push("?>")
+            DocumentNode -> return Err(fail_node(i, "node", "a document node may only be the root"))
+
+        Ok(())
+
+    /** A CDATA section, split where it holds `]]>` (the `>` starts the next section) or a carriage
+     * return (written as `&#13;` between sections, since a line end in a section is normalised).
+     */
+    cdata(*self, s: string)
+        self.out.push("<![CDATA[")
+        var start: usize = 0
+        var i: usize = 0
+
+        while i < s.len
+            if s.bytes[i] == u8('\r')
+                self.out.push(s[start..<i])
+                self.out.push("]]>&#13;<![CDATA[")
+                i += 1
+                start = i
+            else if i + 3 <= s.len && s.bytes[i] == u8(']') && s.bytes[i + 1] == u8(']') && s.bytes[i + 2] == u8('>')
+                self.out.push(s[start..<i + 2])
+                self.out.push("]]><![CDATA[")
+                i += 2
+                start = i
+            else
+                i += 1
+
+        self.out.push(s[start..<s.len])
+        self.out.push("]]>")
+
+    /** The URI prefix `p` is bound to in what has been written (`xml` always to its namespace). */
+    lookup(self, p: string) -> string
+        if p == "xml" then return XML_NS
+
+        var i = self.scope.len()
+
+        while i > 0
+            i -= 1
+            if self.scope[i].prefix == p then return self.scope[i].uri
+
+        ""
+
+    /** A non-empty prefix bound to `uri` in scope and not shadowed, or "". */
+    prefix_for(self, uri: string) -> string
+        var i = self.scope.len()
+
+        while i > 0
+            i -= 1
+            val p = self.scope[i].prefix
+            if !p.is_empty() && self.scope[i].uri == uri && self.lookup(p) == uri then return p
+
+        ""
+
+    /** Declaration `d` made on element `i`, which already makes those in `decls`. */
+    declare(*self, i: usize, decls: *Buf[NsDecl], d: NsDecl) -> Result[unit, XmlError]
+        val p = d.prefix
+
+        for e in decls
+            if e.prefix == p then return Err(fail_node(i, "namespace", s"the element declares prefix `$p` twice"))
+
+        if p == "xmlns" || d.uri == XMLNS_NS then return Err(fail_node(i, "namespace", "the xmlns prefix and namespace may not be declared"))
+        if p == "xml" && d.uri != XML_NS then return Err(fail_node(i, "namespace", "the xml prefix may not be bound to another namespace"))
+        if p != "xml" && d.uri == XML_NS then return Err(fail_node(i, "namespace", "the xml namespace may not be bound to another prefix"))
+        if !p.is_empty() && !xml_is_ncname(p) then return Err(fail_node(i, "name", s"`$p` is not a namespace prefix"))
+        if !p.is_empty() && d.uri.is_empty() then return Err(fail_node(i, "namespace", s"the prefix `$p` may not be undeclared"))
+
+        self.check_chars(i, d.uri)?
+        decls.push(d)
+        self.scope.push(d)
+        Ok(())
+
+    /** Whether element `i`'s own declarations `decls` bind `p`. */
+    declares(self, decls: Buf[NsDecl], p: string) -> bool
+        for d in decls
+            if d.prefix == p then return true
+
+        false
+
+    /** A prefix nothing in scope or on this element uses. */
+    new_prefix(*self, decls: Buf[NsDecl]) -> string
+        loop
+            self.fresh += 1
+            val p = s"ns${self.fresh}"
+            if self.lookup(p).is_empty() && !self.declares(decls, p) then return p
+
+    /** Whether name `nm` on node `i`, an element's or an attribute's (`what`), can be written. */
+    check_name(self, i: usize, nm: Name, what: string) -> Result[unit, XmlError]
+        val ok = if !nm.prefix.is_empty() then xml_is_ncname(nm.prefix) && xml_is_ncname(nm.local)
+                 else if !nm.ns.is_empty() then xml_is_ncname(nm.local)
+                 else xml_is_name(nm.local)
+
+        if !ok then return Err(fail_node(i, "name", s"`${spelled(nm.prefix, nm.local)}` is not an $what name"))
+
+        Ok(())
+
+    element(*self, i: usize, level: usize, indent: bool) -> Result[unit, XmlError]
+        val n = self.tree.nodes[i]
+        val mark = self.scope.len()
+        var decls = buf[NsDecl]()
+
+        for d in n.ns
+            self.declare(i, &decls, d)?
+
+        self.check_name(i, n.name, "element")?
+
+        val p = n.name.prefix
+        val u = n.name.ns
+
+        if !p.is_empty() && u.is_empty() then return Err(fail_node(i, "namespace", s"the prefix `$p` names no namespace"))
+
+        if p == "xml"
+            if u != XML_NS then return Err(fail_node(i, "namespace", "the xml prefix names only its own namespace"))
+        else if self.lookup(p) != u
+            if self.declares(decls, p) then return Err(fail_node(i, "namespace", s"the element's name is not in the namespace its own declaration of `$p` names"))
+
+            self.declare(i, &decls, NsDecl(p, u))?
+
+        val names = buf[string]()
+
+        for a in n.attrs
+            self.check_name(i, a.name, "attribute")?
+            self.check_chars(i, a.value)?
+
+            val ap = a.name.prefix
+            val au = a.name.ns
+            var wp = ""
+
+            if au.is_empty()
+                if !ap.is_empty() then return Err(fail_node(i, "namespace", s"the attribute prefix `$ap` names no namespace"))
+            else if au == XML_NS
+                wp = "xml"
+            else if !ap.is_empty() && ap != "xml" && self.lookup(ap) == au
+                wp = ap
+            else if !ap.is_empty() && ap != "xml" && self.lookup(ap).is_empty() && !self.declares(decls, ap)
+                self.declare(i, &decls, NsDecl(ap, au))?
+                wp = ap
+            else
+                wp = self.prefix_for(au)
+
+                if wp.is_empty()
+                    wp = self.new_prefix(decls)
+                    self.declare(i, &decls, NsDecl(wp, au))?
+
+            names.push(spelled(wp, a.name.local))
+
+        if n.attrs.len() > 1
+            val seen = set[string]()
+
+            for k in 0..<n.attrs.len()
+                val a = n.attrs[k]
+                if !seen.add("q " + names[k]) then return Err(fail_node(i, "duplicate_attribute", s"the attribute `${names[k]}` is written twice"))
+                if !a.name.ns.is_empty() && !seen.add("e {" + a.name.ns + "}" + a.name.local)
+                    return Err(fail_node(i, "duplicate_attribute", s"two attributes are named {${a.name.ns}}${a.name.local}"))
+
+        val q = spelled(p, n.name.local)
+
+        self.out.push("<" + q)
+
+        for d in decls
+            self.out.push(if d.prefix.is_empty() then " xmlns=\"" else " xmlns:" + d.prefix + "=\"")
+            escape_attr(&self.out, d.uri)
+            self.out.push("\"")
+
+        for k in 0..<n.attrs.len()
+            self.out.push(" " + names[k] + "=\"")
+            escape_attr(&self.out, n.attrs[k].value)
+            self.out.push("\"")
+
+        if n.first == NO_NODE
+            self.out.push("/>")
+            self.scope.truncate(mark)
+            return Ok(())
+
+        self.out.push(">")
+
+        val block = indent && !self.has_text(i)
+        var c = n.first
+
+        while c != NO_NODE
+            if block
+                self.out.push("\n")
+                spaces(&self.out, 2 * (level + 1))
+
+            self.node(c, level + 1, block)?
+            c = self.tree.nodes[c].next
+
+        if block
+            self.out.push("\n")
+            spaces(&self.out, 2 * level)
+
+        self.out.push("</" + q + ">")
+        self.scope.truncate(mark)
+        Ok(())
+
+end TreeWriter
+
+/** `prefix:local`, or `local` where the prefix is "". */
+private spelled(prefix: string, local: string) -> string = if prefix.is_empty() then local else prefix + ":" + local
+
+/** Whether `v` is `1.` and one or more digits (XML 1.0's `VersionNum`). */
+private version_shape(v: string) -> bool
+    if v.len < 3 || !v.starts_with("1.") then return false
+
+    for k in 2..<v.len
+        if v.bytes[k] < u8('0') || v.bytes[k] > u8('9') then return false
+
+    true
+
+/** A system literal in whichever quote it does not hold. */
+private system_literal(s: string) -> string = if s.contains("\"") then "'" + s + "'" else "\"" + s + "\""
+
+private spaces(out: *StrBuilder, n: usize)
+    for _ in 0..<n
+        out.push(" ")
+
+/** `s` as character data: `&`, `<` and `>` as entity references (so `]]>` never appears), a carriage
+ * return as `&#13;` (a literal one would be read as a line end); everything else as it is.
+ */
+private escape_text(out: *StrBuilder, s: string)
+    var start: usize = 0
+
+    for i in 0..<s.len
+        val b = s.bytes[i]
+        val rep = if b == u8('&') then "&amp;" else if b == u8('<') then "&lt;" else if b == u8('>') then "&gt;"
+                  else if b == u8('\r') then "&#13;" else ""
+
+        if !rep.is_empty()
+            out.push(s[start..<i])
+            out.push(rep)
+            start = i + 1
+
+    out.push(s[start..<s.len])
+
+/** `s` as a double-quoted attribute value: `&`, `<` and `"` as entity references, and tab, line feed
+ * and carriage return as character references (attribute-value normalisation would turn them into
+ * spaces); everything else as it is.
+ */
+private escape_attr(out: *StrBuilder, s: string)
+    var start: usize = 0
+
+    for i in 0..<s.len
+        val b = s.bytes[i]
+        val rep = if b == u8('&') then "&amp;" else if b == u8('<') then "&lt;" else if b == u8('"') then "&quot;"
+                  else if b == u8('\t') then "&#9;" else if b == u8('\n') then "&#10;" else if b == u8('\r') then "&#13;"
+                  else ""
+
+        if !rep.is_empty()
+            out.push(s[start..<i])
+            out.push(rep)
+            start = i + 1
+
+    out.push(s[start..<s.len])

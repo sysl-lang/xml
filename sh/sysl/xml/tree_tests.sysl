@@ -1249,3 +1249,51 @@ random_deep_content_parses_back_to_its_tree()
 random_documents_parse_back_to_their_tree()
     round_trip_document(3, 300, 3)
 
+// -- the serializer on the same trees ----------------------------------------------------------------
+
+private strip_options() -> ParseOptions = ParseOptions(true, false, true, MAX_DEPTH, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)
+
+/** Random content and documents written by `serialize` parse back to their tree; writing that tree
+ * again gives the same text; and the indented form parses, white space stripped, to the same tree as
+ * the plain form does.
+ */
+private serialize_round_trip(seed: u64, trees: usize, depth: usize, document: bool)
+    var g = XGen(rng(seed, 17), empty_tree(), buf[NsDecl]())
+    val flat = SerializeOptions(document, false, false)
+    val indented = SerializeOptions(document, false, true)
+
+    for k in 0..<trees
+        g.t = empty_tree()
+
+        if document
+            if g.pick(2) == 0 then g.t.add_comment(0, "pre")
+            g.element(0, depth)
+            if g.pick(2) == 0 then g.t.add_pi(0, "pi", "d")
+        else
+            g.fill(0, depth, true)
+
+        val text = g.t.serialize(0, flat).unwrap()
+        val back = parse_with(text, document, parse_options())
+        assert_eq(dump_or_reason(back), dump(g.t), s"tree $k written as: $text")
+        assert_eq(back.unwrap().serialize(0, flat).unwrap(), text, s"tree $k written twice")
+
+        val pretty = g.t.serialize(0, indented).unwrap()
+        assert_eq(dump_or_reason(parse_with(pretty, document, strip_options())),
+                  dump_or_reason(parse_with(text, document, strip_options())), s"tree $k indented as: $pretty")
+
+@test
+random_content_serializes_and_parses_back()
+    serialize_round_trip(4, 300, 3, false)
+
+@test
+random_documents_serialize_and_parse_back()
+    serialize_round_trip(5, 300, 3, true)
+
+@test
+parsed_trees_serialize_to_text_that_parses_back_to_them()
+    for text in ["<a>x<!--c--><?p d?><b c='1' d=\"&lt;&amp;&quot;\"/>&#13;</a>", "t<![CDATA[c]]><x:e xmlns:x='u'/>",
+                 "<r xmlns='urn:d'><s xmlns=''><t/></s></r>", "<a>&#9;&#10;&#xE9;&#x1F600;</a>"]
+        val t = parse_content(text).unwrap()
+        val out = t.to_xml(0).unwrap()
+        assert_eq(cdump(out), dump(t), s"$text written as $out")
+
