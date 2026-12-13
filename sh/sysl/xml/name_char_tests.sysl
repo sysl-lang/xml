@@ -1,0 +1,144 @@
+module sh.sysl.xml
+
+@tests
+
+import sysl.text.char_from_u32
+
+// The public name-character predicates, on every boundary of productions [4] and [4a] of XML 1.0
+// (fifth edition): the last code point outside each range, the first and last inside, and the first
+// outside after.
+
+// Asserts the range `lo..hi` starts a name and the code points just outside it do not.
+private range_start(lo: u32, hi: u32)
+    assert(is_name_start_char(lo), s"U+${lo} starts a name")
+    assert(is_name_start_char(hi), s"U+${hi} starts a name")
+    assert(!is_name_start_char(lo - 1), s"U+${lo - 1} does not start a name")
+    assert(!is_name_start_char(hi + 1), s"U+${hi + 1} does not start a name")
+
+// Asserts the extra `NameChar` range `lo..hi` is a name character and not a name start.
+private range_extra(lo: u32, hi: u32)
+    assert(is_name_char(lo) && is_name_char(hi))
+    assert(!is_name_start_char(lo) && !is_name_start_char(hi))
+    assert(!is_name_char(lo - 1) && !is_name_char(hi + 1))
+
+@test
+name_start_ascii_ranges()
+    range_start(0x41, 0x5A)
+    assert(is_name_start_char(0x61) && is_name_start_char(0x7A))
+    assert(!is_name_start_char(0x60) && !is_name_start_char(0x7B))
+    assert(is_name_start_char(0x3A))
+    assert(is_name_start_char(0x5F))
+
+@test
+name_start_wide_ranges()
+    assert(is_name_start_char(0xC0) && is_name_start_char(0xD6))
+    assert(!is_name_start_char(0xBF) && !is_name_start_char(0xD7))
+    assert(is_name_start_char(0xD8) && is_name_start_char(0xF6))
+    assert(!is_name_start_char(0xF7))
+    assert(is_name_start_char(0xF8) && is_name_start_char(0x2FF))
+    assert(!is_name_start_char(0x300))
+    assert(is_name_start_char(0x370) && is_name_start_char(0x37D))
+    assert(!is_name_start_char(0x36F) && !is_name_start_char(0x37E))
+    assert(is_name_start_char(0x37F) && is_name_start_char(0x1FFF))
+    assert(!is_name_start_char(0x2000))
+    assert(!is_name_start_char(0x200B))
+    assert(is_name_start_char(0x200C) && is_name_start_char(0x200D))
+    assert(!is_name_start_char(0x200E))
+    assert(!is_name_start_char(0x206F))
+    assert(is_name_start_char(0x2070) && is_name_start_char(0x218F))
+    assert(!is_name_start_char(0x2190))
+    assert(!is_name_start_char(0x2BFF))
+    assert(is_name_start_char(0x2C00) && is_name_start_char(0x2FEF))
+    assert(!is_name_start_char(0x2FF0))
+    assert(!is_name_start_char(0x3000))
+    assert(is_name_start_char(0x3001) && is_name_start_char(0xD7FF))
+    assert(!is_name_start_char(0xF8FF))
+    assert(is_name_start_char(0xF900) && is_name_start_char(0xFDCF))
+    assert(!is_name_start_char(0xFDD0) && !is_name_start_char(0xFDEF))
+    assert(is_name_start_char(0xFDF0) && is_name_start_char(0xFFFD))
+    assert(!is_name_start_char(0xFFFE) && !is_name_start_char(0xFFFF))
+    assert(is_name_start_char(0x10000) && is_name_start_char(0xEFFFF))
+    assert(!is_name_start_char(0xF0000))
+    assert(!is_name_start_char(0x10FFFF))
+    assert(!is_name_start_char(0x110000))
+
+@test
+name_start_refuses_the_rest_of_ascii()
+    assert(!is_name_start_char(0))
+    assert(!is_name_start_char(0x20))
+    assert(!is_name_start_char(0x2D))
+    assert(!is_name_start_char(0x2E))
+    assert(!is_name_start_char(0x30) && !is_name_start_char(0x39))
+    assert(!is_name_start_char(0x40) && !is_name_start_char(0x5B))
+    assert(!is_name_start_char(0x5E) && !is_name_start_char(0x7F))
+    assert(!is_name_start_char(0xB7))
+    assert(!is_name_start_char(0x80) && !is_name_start_char(0xBF))
+
+@test
+name_char_takes_hyphen_dot_digits_and_the_colon()
+    assert(is_name_char(0x2D))
+    assert(is_name_char(0x2E))
+    assert(is_name_char(0x30) && is_name_char(0x39))
+    assert(!is_name_char(0x2F) && !is_name_char(0x3B))
+    assert(!is_name_char(0x2C))
+    assert(is_name_char(0x3A))
+    assert(is_name_char(0x5F))
+    assert(is_name_char(0x41) && is_name_char(0x5A) && is_name_char(0x61) && is_name_char(0x7A))
+    assert(!is_name_char(0x20) && !is_name_char(0x40) && !is_name_char(0x5B) && !is_name_char(0x7B))
+
+@test
+name_char_extra_ranges()
+    assert(is_name_char(0xB7) && !is_name_start_char(0xB7))
+    assert(!is_name_char(0xB6) && !is_name_char(0xB8))
+    assert(is_name_char(0x300) && !is_name_start_char(0x300))
+    assert(is_name_char(0x36F) && !is_name_start_char(0x36F))
+    assert(is_name_start_char(0x2FF) && is_name_start_char(0x370))
+    range_extra(0x203F, 0x2040)
+
+@test
+name_char_includes_every_start_char_boundary()
+    assert(is_name_char(0xC0) && is_name_char(0xEFFFF))
+    assert(is_name_char(0x10000))
+    assert(!is_name_char(0xF0000))
+    assert(!is_name_char(0xFFFE) && !is_name_char(0xFFFF))
+    assert(!is_name_char(0x2000) && !is_name_char(0x200B) && !is_name_char(0x200E))
+    assert(is_name_char(0x200C) && is_name_char(0x200D))
+
+@test
+surrogates_and_out_of_range_are_not_name_characters()
+    assert(!is_name_start_char(0xD800) && !is_name_char(0xD800))
+    assert(!is_name_start_char(0xDBFF) && !is_name_char(0xDBFF))
+    assert(!is_name_start_char(0xDC00) && !is_name_char(0xDC00))
+    assert(!is_name_start_char(0xDFFF) && !is_name_char(0xDFFF))
+    assert(!is_name_start_char(0xE000) && !is_name_char(0xE000))
+    assert(!is_name_start_char(0x110000) && !is_name_char(0x110000))
+    assert(!is_name_start_char(0xFFFFFFFF) && !is_name_char(0xFFFFFFFF))
+
+@test
+ncname_predicates_are_the_name_ones_without_the_colon()
+    assert(!is_ncname_start_char(0x3A) && !is_ncname_char(0x3A))
+    assert(is_ncname_start_char(0x5F) && is_ncname_char(0x5F))
+    assert(is_ncname_start_char(0x41) && is_ncname_char(0x7A))
+    assert(!is_ncname_start_char(0x2D) && is_ncname_char(0x2D))
+    assert(!is_ncname_start_char(0x2E) && is_ncname_char(0x2E))
+    assert(!is_ncname_start_char(0x30) && is_ncname_char(0x39))
+    assert(!is_ncname_start_char(0xB7) && is_ncname_char(0xB7))
+    assert(!is_ncname_start_char(0x300) && is_ncname_char(0x36F))
+    assert(!is_ncname_start_char(0x203F) && is_ncname_char(0x2040))
+    assert(is_ncname_start_char(0x10000) && is_ncname_char(0xEFFFF))
+    assert(!is_ncname_start_char(0xF0000) && !is_ncname_char(0xF0000))
+    assert(!is_ncname_start_char(0xD800) && !is_ncname_char(0xD800))
+
+@test
+the_predicates_agree_with_the_string_checks()
+    var c: u32 = 0
+
+    while c < 0x3000
+        char_from_u32(c) match
+            Some(ch) ->
+                val s = s"$ch"
+                assert_eq(is_name_start_char(c), xml_is_name(s))
+                assert_eq(is_name_char(c), xml_is_nmtoken(s))
+                assert_eq(is_ncname_start_char(c), xml_is_ncname(s))
+            None -> assert(!is_name_start_char(c) && !is_name_char(c))
+        c += 1

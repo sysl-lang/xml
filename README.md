@@ -56,7 +56,7 @@ val total = compile("sum(//c/v)")?.eval_number(t, 0)?    // a real, NaN and all
 
 ```hocon
 dependencies {
-  xml { git = "github.com/sysl-lang/xml", version = "0.3.0" }
+  xml { git = "github.com/sysl-lang/xml", version = "0.3.1" }
 }
 ```
 
@@ -118,6 +118,14 @@ struct Attr    name: Name, value: string
 struct NsDecl  prefix: string, uri: string            // prefix "" is the default namespace
 struct XmlError  reason, message: string, line, col, offset, node: usize
 val XML_NS, XMLNS_NS
+
+// Name characters, by Unicode code point (XML 1.0 fifth edition, productions [4] and [4a]); for
+// mapping identifiers to XML names, as ISO SQL/XML does (`foo bar` -> `foo_x0020_bar`)
+is_name_start_char(c: u32) -> bool      // ':' '_' A-Z a-z, and the ranges above ASCII up to U+EFFFF
+is_name_char(c: u32) -> bool            // those, and '-' '.' 0-9 U+00B7 U+0300-U+036F U+203F-U+2040
+is_ncname_start_char(c: u32) -> bool    // is_name_start_char, but never ':' (Namespaces 1.0)
+is_ncname_char(c: u32) -> bool          // is_name_char, but never ':'
+// Surrogates, U+FFFE, U+FFFF and everything past U+EFFFF are in none of them.
 
 // Reading as a stream
 reader(text: string) -> Reader
@@ -263,7 +271,7 @@ and the three name functions) and `context` (a node the tree does not have).
 
 ## Tests
 
-`sysl test .` runs 564 tests, 94 of them XPath's. They need `python3` on the path for the oracle, and `curl`, `shasum`
+`sysl test .` runs 573 tests, 94 of them XPath's. They need `python3` on the path for the oracle, and `curl`, `shasum`
 and `tar` and the network the first time, to fetch James Clark's `xmltest`. The suite is checked
 against:
 

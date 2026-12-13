@@ -119,6 +119,24 @@ private[xml] wide_name_start(c: u32) -> bool =
 private[xml] wide_name_char(c: u32) -> bool =
     wide_name_start(c) || c == 0xB7 || (c >= 0x300 && c <= 0x36F) || c == 0x203F || c == 0x2040
 
+/** Whether code point `c` matches XML 1.0 (fifth edition) `NameStartChar`, production [4]: ':', '_', the ASCII letters, and the listed ranges above ASCII. A surrogate, U+FFFE, U+FFFF and anything past U+EFFFF are not. */
+is_name_start_char(c: u32) -> bool
+    if c < 0x80 then return NAME_START.has(u8(c))
+
+    wide_name_start(c)
+
+/** Whether code point `c` matches `NameChar`, production [4a]: a `NameStartChar`, '-', '.', a digit, U+00B7, U+0300 to U+036F, or U+203F to U+2040. */
+is_name_char(c: u32) -> bool
+    if c < 0x80 then return NAME_CHAR.has(u8(c))
+
+    wide_name_char(c)
+
+/** Whether code point `c` matches Namespaces 1.0's `NCName` start: a `NameStartChar` other than ':'. */
+is_ncname_start_char(c: u32) -> bool = c != 0x3A && is_name_start_char(c)
+
+/** Whether code point `c` matches a character of an `NCName`: a `NameChar` other than ':'. */
+is_ncname_char(c: u32) -> bool = c != 0x3A && is_name_char(c)
+
 // Whether a code point is a `Char` (production [2]) -- what a character reference may name.
 private[xml] is_xml_char(c: ulong) -> bool =
     c == 0x9 || c == 0xA || c == 0xD || (c >= 0x20 && c <= 0xD7FF) || (c >= 0xE000 && c <= 0xFFFD) ||
