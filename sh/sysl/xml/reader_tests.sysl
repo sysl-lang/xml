@@ -184,3 +184,229 @@ scope_through_events()
 
     assert_eq(seen.view(), ["r=u", "x=v", "y=u"])
 end scope_through_events
+
+// -- reasons: the reader names each fault with the word the tree parser gives it ------------------
+
+// The reason the reader refuses `text` with, every event drawn, or "accepted".
+private rreason(text: string) -> string
+    var r = reader(text)
+
+    loop
+        r.next() match
+            Ok(Eof) -> return "accepted"
+            Ok(_) -> ()
+            Err(e) -> return e.reason
+end rreason
+
+// The reason `parse` refuses `text` with, or "accepted".
+private preason(text: string) -> string = parse(text) match
+    Ok(_) -> "accepted"
+    Err(e) -> e.reason
+
+// The reader and the tree parser both refuse `text`, with `want`.
+private same_reason(text: string, want: string)
+    assert_eq(rreason(text), want)
+    assert_eq(preason(text), want)
+end same_reason
+
+@test("the input ending where more was needed is `unexpected_eof`")
+reader_reason_unexpected_eof()
+    same_reason("<r a=\"1", "unexpected_eof")
+    same_reason("<r", "unexpected_eof")
+    same_reason("<r a", "unexpected_eof")
+    same_reason("<?xml version='1.0'", "unexpected_eof")
+    same_reason("<?xml version='1.0", "unexpected_eof")
+    same_reason("<!DOCTYPE r [", "unexpected_eof")
+    same_reason("<!DOCTYPE r SYSTEM \"x", "unexpected_eof")
+end reader_reason_unexpected_eof
+
+@test("a character XML does not allow is `invalid_char`")
+reader_reason_invalid_char()
+    same_reason("<r>\u{1}</r>", "invalid_char")
+    same_reason("<r a='\u{1f}'/>", "invalid_char")
+    same_reason("<r><!--\u{fffe}--></r>", "invalid_char")
+end reader_reason_invalid_char
+
+@test("a name that does not begin as a name must is `name`")
+reader_reason_name()
+    same_reason("<r><1/></r>", "name")
+    same_reason("<r></ r></r>", "name")
+    same_reason("<r><? p?></r>", "name")
+end reader_reason_name
+
+@test("a tag's own shape broken is `tag`")
+reader_reason_tag()
+    same_reason("<r a='1'b='2'/>", "tag")
+    same_reason("<r></r x>", "tag")
+    same_reason("<r><!x></r>", "tag")
+end reader_reason_tag
+
+@test("an end tag naming another element is `mismatched_tag`")
+reader_reason_mismatched_tag()
+    same_reason("<r></s>", "mismatched_tag")
+    same_reason("<r><s></r></s>", "mismatched_tag")
+end reader_reason_mismatched_tag
+
+@test("an element the input ends inside is `unclosed_element`")
+reader_reason_unclosed_element()
+    same_reason("<r><s></s>", "unclosed_element")
+    same_reason("<r>text", "unclosed_element")
+end reader_reason_unclosed_element
+
+@test("an attribute with no `=` or an unquoted value is `attribute`")
+reader_reason_attribute()
+    same_reason("<r a/>", "attribute")
+    same_reason("<r a=1/>", "attribute")
+end reader_reason_attribute
+
+@test("an attribute given twice, as written or as resolved, is `duplicate_attribute`")
+reader_reason_duplicate_attribute()
+    same_reason("<r a='1' a='2'/>", "duplicate_attribute")
+    same_reason("<r xmlns:p='u' xmlns:p='v'/>", "duplicate_attribute")
+    same_reason("<r xmlns:p='u' xmlns:q='u' p:a='1' q:a='2'/>", "duplicate_attribute")
+end reader_reason_duplicate_attribute
+
+@test("`<` in an attribute value is `lt_in_attribute`")
+reader_reason_lt_in_attribute()
+    same_reason("<r a='<'/>", "lt_in_attribute")
+end reader_reason_lt_in_attribute
+
+@test("a reference that is not spelled as one is `reference`")
+reader_reason_reference()
+    same_reason("<r>&#;</r>", "reference")
+    same_reason("<r>&#x;</r>", "reference")
+    same_reason("<r>& </r>", "reference")
+    same_reason("<r>&amp</r>", "reference")
+    same_reason("<r>&#65</r>", "reference")
+    same_reason("<r a='&'/>", "reference")
+end reader_reason_reference
+
+@test("a character reference naming a character XML does not allow is `char_reference`")
+reader_reason_char_reference()
+    same_reason("<r>&#0;</r>", "char_reference")
+    same_reason("<r a='&#xFFFE;'/>", "char_reference")
+end reader_reason_char_reference
+
+@test("a reference to an entity that is not one of the five is `undeclared_entity`")
+reader_reason_undeclared_entity()
+    same_reason("<r>&foo;</r>", "undeclared_entity")
+    same_reason("<r a='&foo;'/>", "undeclared_entity")
+end reader_reason_undeclared_entity
+
+@test("the reader refuses an entity a DTD declares, which it does not read, as `undeclared_entity`")
+reader_reason_dtd_entity()
+    assert_eq(rreason("<!DOCTYPE r [<!ENTITY e 'x'>]><r>&e;</r>"), "undeclared_entity")
+    assert_eq(preason("<!DOCTYPE r [<!ENTITY e 'x'>]><r>&e;</r>"), "accepted")
+end reader_reason_dtd_entity
+
+@test("`]]>` in text is `cdata_end_in_text`")
+reader_reason_cdata_end_in_text()
+    same_reason("<r>a]]>b</r>", "cdata_end_in_text")
+end reader_reason_cdata_end_in_text
+
+@test("a comment holding `--`, or not closed, is `comment`")
+reader_reason_comment()
+    same_reason("<r><!-- a -- b --></r>", "comment")
+    same_reason("<r><!-- a", "comment")
+    same_reason("<r><!-- a --->", "comment")
+end reader_reason_comment
+
+@test("a processing instruction targeting `xml`, run into its target, or not closed is `pi`")
+reader_reason_pi()
+    same_reason("<r><?XmL x?></r>", "pi")
+    same_reason("<r/><?xml version='1.0'?>", "pi")
+    same_reason("<r><?p?x?></r>", "pi")
+    same_reason("<r><?p x", "pi")
+end reader_reason_pi
+
+@test("a CDATA section not closed is `cdata`")
+reader_reason_cdata()
+    same_reason("<r><![CDATA[x", "cdata")
+end reader_reason_cdata
+
+@test("an XML declaration out of shape is `xml_declaration`")
+reader_reason_xml_declaration()
+    same_reason("<?xml version='1.0'encoding='UTF-8'?><r/>", "xml_declaration")
+    same_reason("<?xml encoding='UTF-8'?><r/>", "xml_declaration")
+    same_reason("<?xml version='1.0' standalone='yes' encoding='UTF-8'?><r/>", "xml_declaration")
+    same_reason("<?xml version=1.0?><r/>", "xml_declaration")
+end reader_reason_xml_declaration
+
+@test("a version that is not 1.x is `version`")
+reader_reason_version()
+    same_reason("<?xml version='2.0'?><r/>", "version")
+    same_reason("<?xml version='1.'?><r/>", "version")
+end reader_reason_version
+
+@test("an encoding other than UTF-8 is `encoding`")
+reader_reason_encoding()
+    same_reason("<?xml version='1.0' encoding='ISO-8859-1'?><r/>", "encoding")
+end reader_reason_encoding
+
+@test("a `standalone` that is neither `yes` nor `no` is `standalone`")
+reader_reason_standalone()
+    same_reason("<?xml version='1.0' standalone='maybe'?><r/>", "standalone")
+end reader_reason_standalone
+
+@test("a DOCTYPE after the root, a second one, or one out of shape is `doctype`")
+reader_reason_doctype()
+    same_reason("<r/><!DOCTYPE r>", "doctype")
+    same_reason("<!DOCTYPE r><!DOCTYPE r><r/>", "doctype")
+    same_reason("<!DOCTYPE r SYSTEM 'x' x><r/>", "doctype")
+    same_reason("<!DOCTYPEr><r/>", "doctype")
+end reader_reason_doctype
+
+@test("a markup declaration or external identifier out of shape is `markup_declaration`")
+reader_reason_markup_declaration()
+    same_reason("<!DOCTYPE r [<!FOO>]><r/>", "markup_declaration")
+    same_reason("<!DOCTYPE r [x]><r/>", "markup_declaration")
+    same_reason("<!DOCTYPE r PUBLIC 'a{' 'b'><r/>", "markup_declaration")
+    same_reason("<!DOCTYPE r SYSTEM x><r/>", "markup_declaration")
+end reader_reason_markup_declaration
+
+@test("a parameter-entity reference with no `;` is `reference`")
+reader_reason_pe_reference()
+    same_reason("<!DOCTYPE r [<!ENTITY % p ''> %p ]><r/>", "reference")
+end reader_reason_pe_reference
+
+@test("a name or declaration Namespaces in XML refuses is `namespace`")
+reader_reason_namespace()
+    same_reason("<p:r/>", "namespace")
+    same_reason("<r xmlns:p=''/>", "namespace")
+    same_reason("<r xmlns:xmlns='u'/>", "namespace")
+    same_reason("<r xmlns:xml='u'/>", "namespace")
+    same_reason("<r xmlns:p='http://www.w3.org/XML/1998/namespace'/>", "namespace")
+    same_reason("<a:b:c/>", "namespace")
+    same_reason("<r><?a:b x?></r>", "namespace")
+    same_reason("<xmlns:r/>", "namespace")
+end reader_reason_namespace
+
+@test("well-formed content that is not one document is `not_a_document`")
+reader_reason_not_a_document()
+    same_reason("", "not_a_document")
+    same_reason(" \n\t", "not_a_document")
+    same_reason("<!--c-->", "not_a_document")
+    same_reason("x<r/>", "not_a_document")
+    same_reason("<r/>x", "not_a_document")
+    same_reason("<r/><s/>", "not_a_document")
+    same_reason("<![CDATA[x]]><r/>", "not_a_document")
+    same_reason("<!x><r/>", "not_a_document")
+    same_reason("</r>", "not_a_document")
+end reader_reason_not_a_document
+
+@test("an end tag after the root is `not_a_document` whatever its shape")
+reader_reason_end_tag_after_the_root()
+    same_reason("<doc/></doc/>", "not_a_document")
+    same_reason("<r/></", "not_a_document")
+    same_reason("<r/></ r>", "not_a_document")
+    same_reason("<r/></r", "not_a_document")
+end reader_reason_end_tag_after_the_root
+
+@test("an encoding name out of shape is `xml_declaration`, and a well-formed one other than UTF-8 is `encoding`")
+reader_reason_encoding_name()
+    same_reason("<?xml version='1.0' encoding=' UTF-8'?><r/>", "xml_declaration")
+    same_reason("<?xml version='1.0' encoding=''?><r/>", "xml_declaration")
+    same_reason("<?xml version='1.0' encoding='US-ASCII'?><r/>", "encoding")
+    same_reason("<?xml version='1.0' encoding='UTF8'?><r/>", "encoding")
+    assert_eq(rreason("<?xml version='1.0' encoding='utf-8'?><r/>"), "accepted")
+end reader_reason_encoding_name

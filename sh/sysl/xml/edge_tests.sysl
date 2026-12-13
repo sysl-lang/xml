@@ -1,0 +1,818 @@
+module sh.sysl.xml
+@tests
+
+import sysl.buf.{Buf, buf}
+import sysl.text.{StrBuilder, str_builder}
+
+// The edges: empty and whitespace-only input and the byte order mark, the depth and entity limits at
+// and one past their bounds, CDATA and processing-instruction corners, namespace scoping, and every
+// reason an `XmlError` may carry, each reached at least once. Where the serializer or the pull reader
+// meets the same edge, it has its own case next to the parser's.
+
+private reason(r: Result[Tree, XmlError]) -> string = r match
+    Ok(_) -> "accepted"
+    Err(e) -> e.reason
+
+/** The reason `parse` refuses `text` with, or "accepted". */
+private dreason(text: string) -> string = reason(parse(text))
+
+/** The reason `parse_with(text, true, opts)` refuses `text` with, or "accepted". */
+private oreason(text: string, opts: ParseOptions) -> string = reason(parse_with(text, true, opts))
+
+/** The reason the pull reader refuses `text` with, every event drawn, or "accepted". */
+private rreason(text: string) -> string
+    var r = reader(text)
+
+    loop
+        r.next() match
+            Ok(Eof) -> return "accepted"
+            Ok(_) -> ()
+            Err(e) -> return e.reason
+
+/** Every event of `text` but the last, `Eof`; the text must read cleanly. */
+private evs(text: string) -> Buf[Event]
+    var r = reader(text)
+    var out: Buf[Event] = buf()
+
+    loop
+        val e = r.next().unwrap()
+        if e == Eof then return out
+        out.push(e)
+
+/** The default options with these three limits. */
+private limits(depth: usize, entity_depth: usize, entity_bytes: usize) -> ParseOptions =
+    ParseOptions(true, false, false, depth, entity_depth, entity_bytes)
+
+private keeping_cdata() -> ParseOptions = ParseOptions(true, true, false, MAX_DEPTH, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)
+
+private repeat(s: string, n: usize) -> string
+    var sb = str_builder()
+
+    for _ in 0..<n
+        sb.push(s)
+
+    sb.finish()
+
+/** `depth` nested elements `<e>`. */
+private nested(depth: usize) -> string = repeat("<e>", depth) + repeat("</e>", depth)
+
+/** A tree of `depth` nested elements `e`, built by hand. */
+private deep_tree(depth: usize) -> Tree
+    var t = empty_tree()
+    var at: usize = 0
+
+    for _ in 0..<depth
+        at = t.add_element(at, name_of("", "e", ""))
+
+    t
+
+/** The document element of `text`, parsed. */
+private root_of(t: Tree) -> usize = t.document_element().expect("a document")
+
+/** The text content of `text`'s root element. */
+private root_text(text: string) -> string
+    val t = parse(text).unwrap()
+    t.text_content(root_of(t))
+
+/** Node `i` of `t` written as content, or `refused:` and the reason. */
+private written_at(t: Tree, i: usize, opts: SerializeOptions) -> string = t.serialize(i, opts) match
+    Ok(s) -> s
+    Err(e) -> "refused:" + e.reason
+
+private written(t: Tree) -> string = written_at(t, 0, serialize_options())
+
+/** Whether `t`, written and read back as content, is the same tree. */
+private round_trips(t: Tree) -> bool
+    val s = t.serialize(0, serialize_options()).unwrap()
+    val back = parse_with(s, false, ParseOptions(true, false, false, 100000, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)).unwrap()
+    t.same(0, back, 0)
+
+/** A tree of one element `e` holding a single node of `kind`, valued `value`. */
+private holding(kind: NodeKind, value: string) -> Tree
+    var t = empty_tree()
+    val e = t.add_element(0, name_of("", "e", ""))
+
+    kind match
+        CDataNode -> t.add_cdata(e, value)
+        CommentNode -> t.add_comment(e, value)
+        _ -> t.add_text(e, value)
+
+    t
+
+private with_pi(target: string, data: string) -> Tree
+    var t = empty_tree()
+    val e = t.add_element(0, name_of("", "e", ""))
+    t.add_pi(e, target, data)
+    t
+
+/** What `finish` refuses `w` with, or "accepted". */
+private wreason(w: XmlWriter) -> string = w.finish() match
+    Ok(_) -> "accepted"
+    Err(e) -> e.reason
+
+// -- empty input, whitespace, the byte order mark -------------------------------------------------
+
+@test
+empty_input_is_not_a_document()
+    assert_eq(dreason(""), "not_a_document")
+    assert_eq(rreason(""), "not_a_document")
+
+@test
+empty_input_is_empty_content()
+    val t = parse_content("").unwrap()
+    assert_eq(t.len(), 1)
+    assert(!t.is_document())
+
+@test
+whitespace_only_input_is_not_a_document()
+    assert_eq(dreason(" \t\r\n"), "not_a_document")
+    assert_eq(rreason(" \t\r\n"), "not_a_document")
+
+@test
+whitespace_only_content_is_one_text_node()
+    val t = parse_content(" \n ").unwrap()
+    assert_eq(t.len(), 2)
+    assert(t.kind(1) == TextNode)
+    assert_eq(t.nodes[1].value, " \n ")
+
+@test
+whitespace_only_content_stripped_is_empty()
+    val t = parse_with(" \n ", false, ParseOptions(true, false, true, MAX_DEPTH, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)).unwrap()
+    assert_eq(t.len(), 1)
+
+@test
+a_bom_without_a_declaration_is_skipped()
+    val t = parse("\u{feff}<r/>").unwrap()
+    assert_eq(t.version, "")
+    assert_eq(t.name(root_of(t)).local, "r")
+    assert_eq(evs("\u{feff}<r/>").len(), 2)
+
+@test
+a_bom_before_the_declaration_is_skipped()
+    val t = parse("\u{feff}<?xml version='1.0' encoding='UTF-8'?><r/>").unwrap()
+    assert_eq(t.version, "1.0")
+    assert_eq(t.encoding, "UTF-8")
+
+    var r = reader("\u{feff}<?xml version='1.0' encoding='UTF-8'?><r/>")
+    assert(r.next().is_ok())
+    assert_eq(r.version, "1.0")
+
+@test
+a_bom_alone_is_not_a_document()
+    assert_eq(dreason("\u{feff}"), "not_a_document")
+    assert_eq(rreason("\u{feff}"), "not_a_document")
+
+@test
+a_bom_then_whitespace_then_a_declaration_is_a_misplaced_declaration()
+    assert_eq(dreason("\u{feff} <?xml version='1.0'?><r/>"), "pi")
+    assert_eq(rreason("\u{feff} <?xml version='1.0'?><r/>"), "pi")
+
+@test
+a_second_bom_is_a_character_outside_the_root()
+    assert_eq(dreason("\u{feff}\u{feff}<r/>"), "not_a_document")
+    assert_eq(rreason("\u{feff}\u{feff}<r/>"), "not_a_document")
+
+@test
+a_bom_in_content_is_skipped_too()
+    val t = parse_content("\u{feff}x").unwrap()
+    assert_eq(t.nodes[1].value, "x")
+
+@test
+a_bom_inside_the_root_is_text()
+    assert_eq(root_text("<r>\u{feff}</r>"), "\u{feff}")
+
+@test
+an_empty_tree_is_written_as_nothing()
+    assert_eq(written(empty_tree()), "")
+
+@test
+an_empty_tree_is_not_a_document_to_write()
+    assert_eq(written_at(empty_tree(), 0, SerializeOptions(true, false, false)), "refused:not_a_document")
+
+@test
+whitespace_only_content_is_written_as_it_was()
+    assert_eq(written(parse_content(" \n ").unwrap()), " \n ")
+
+@test
+an_empty_tree_with_a_declaration_is_the_declaration_alone()
+    assert_eq(written_at(empty_tree(), 0, SerializeOptions(false, true, false)), "<?xml version=\"1.0\" encoding=\"UTF-8\"?>")
+
+// -- element depth --------------------------------------------------------------------------------
+
+@test
+the_default_depth_limit_is_reached_exactly()
+    assert_eq(dreason(nested(MAX_DEPTH)), "accepted")
+
+@test
+the_default_depth_limit_plus_one_is_refused()
+    assert_eq(dreason(nested(MAX_DEPTH + 1)), "depth_limit")
+
+@test
+a_chosen_depth_limit_is_reached_exactly()
+    assert_eq(oreason(nested(3), limits(3, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)), "accepted")
+
+@test
+a_chosen_depth_limit_plus_one_is_refused()
+    assert_eq(oreason(nested(4), limits(3, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)), "depth_limit")
+
+@test
+a_depth_limit_of_one_allows_only_the_root()
+    assert_eq(oreason("<r>text</r>", limits(1, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)), "accepted")
+    assert_eq(oreason("<r><e/></r>", limits(1, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)), "depth_limit")
+
+@test
+a_depth_limit_of_zero_refuses_every_element()
+    assert_eq(oreason("<r/>", limits(0, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)), "depth_limit")
+    assert(parse_with("text", false, limits(0, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)).is_ok())
+
+@test
+elements_from_an_entity_count_toward_the_depth()
+    val text = "<!DOCTYPE e [<!ENTITY x '<e/>'>]><e>&x;</e>"
+    assert_eq(oreason(text, limits(2, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)), "accepted")
+    assert_eq(oreason(text, limits(1, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)), "depth_limit")
+
+@test
+a_tree_at_the_depth_limit_is_written_and_read_back()
+    val t = parse(nested(MAX_DEPTH)).unwrap()
+    val back = parse(written(t)).unwrap()
+    assert(t.same(0, back, 0))
+
+@test
+a_tree_past_the_depth_limit_is_written_and_reads_back_only_under_a_wider_limit()
+    val t = deep_tree(MAX_DEPTH + 1)
+    val s = written(t)
+    assert_eq(dreason(s), "depth_limit")
+    assert(t.same(0, parse_with(s, true, limits(MAX_DEPTH + 1, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)).unwrap(), 0))
+
+@test
+the_reader_holds_no_depth_limit()
+    assert_eq(rreason(nested(10 * MAX_DEPTH)), "accepted")
+
+// -- entity limits and recursion ------------------------------------------------------------------
+
+private val THREE_LEVELS = "<!DOCTYPE r [<!ENTITY a 'x'><!ENTITY b '&a;'><!ENTITY c '&b;'>]>"
+
+@test
+entity_nesting_at_the_limit_is_read()
+    assert_eq(oreason(THREE_LEVELS + "<r>&b;</r>", limits(MAX_DEPTH, 2, MAX_ENTITY_BYTES)), "accepted")
+
+@test
+entity_nesting_one_past_the_limit_is_refused()
+    assert_eq(oreason(THREE_LEVELS + "<r>&c;</r>", limits(MAX_DEPTH, 2, MAX_ENTITY_BYTES)), "entity_depth_limit")
+
+@test
+entity_nesting_in_an_attribute_counts_the_same()
+    assert_eq(oreason(THREE_LEVELS + "<r v='&b;'/>", limits(MAX_DEPTH, 2, MAX_ENTITY_BYTES)), "accepted")
+    assert_eq(oreason(THREE_LEVELS + "<r v='&c;'/>", limits(MAX_DEPTH, 2, MAX_ENTITY_BYTES)), "entity_depth_limit")
+
+@test
+entity_expansion_at_the_byte_limit_is_read()
+    assert_eq(oreason("<!DOCTYPE r [<!ENTITY e 'abc'>]><r>&e;</r>", limits(MAX_DEPTH, MAX_ENTITY_DEPTH, 3)), "accepted")
+
+@test
+entity_expansion_one_byte_past_the_limit_is_refused()
+    assert_eq(oreason("<!DOCTYPE r [<!ENTITY e 'abcd'>]><r>&e;</r>", limits(MAX_DEPTH, MAX_ENTITY_DEPTH, 3)), "entity_expansion_limit")
+
+@test
+entity_expansion_is_counted_over_the_whole_document()
+    val text = "<!DOCTYPE r [<!ENTITY e 'abc'>]><r a='&e;'>&e;</r>"
+    assert_eq(oreason(text, limits(MAX_DEPTH, MAX_ENTITY_DEPTH, 6)), "accepted")
+    assert_eq(oreason(text, limits(MAX_DEPTH, MAX_ENTITY_DEPTH, 5)), "entity_expansion_limit")
+
+@test
+a_billion_laughs_stops_at_the_default_limit()
+    var sb = str_builder()
+    sb.push("<!DOCTYPE r [<!ENTITY l0 'lol'>")
+
+    for i in 1..<10
+        sb.push(s"<!ENTITY l$i '")
+        for _ in 0..<10
+            sb.push(s"&l${i - 1};")
+        sb.push("'>")
+
+    sb.push("]><r>&l9;</r>")
+    assert_eq(dreason(sb.finish()), "entity_expansion_limit")
+
+@test
+an_entity_referring_to_itself_is_refused()
+    assert_eq(dreason("<!DOCTYPE r [<!ENTITY a 'x&a;y'>]><r>&a;</r>"), "recursive_entity")
+
+@test
+entities_referring_to_each_other_are_refused()
+    assert_eq(dreason("<!DOCTYPE r [<!ENTITY a '&b;'><!ENTITY b '&a;'>]><r>&a;</r>"), "recursive_entity")
+
+@test
+a_recursive_entity_in_an_attribute_is_refused()
+    assert_eq(dreason("<!DOCTYPE r [<!ENTITY a '&a;'>]><r v='&a;'/>"), "recursive_entity")
+
+@test
+a_recursive_entity_never_referenced_is_harmless()
+    assert_eq(dreason("<!DOCTYPE r [<!ENTITY a '&a;'>]><r/>"), "accepted")
+
+@test
+one_entity_referenced_twice_side_by_side_is_not_recursion()
+    assert_eq(root_text("<!DOCTYPE r [<!ENTITY a 'x'><!ENTITY b '&a;&a;'>]><r>&b;</r>"), "xx")
+
+@test
+the_predefined_entities_are_expanded_in_an_attribute()
+    val t = parse("<r a=\"&lt;&gt;&amp;&apos;&quot;\"/>").unwrap()
+    assert_eq(t.attr(root_of(t), "a"), Some("<>&'\""))
+
+@test
+the_reader_expands_the_predefined_entities_in_an_attribute()
+    evs("<r a=\"&lt;&gt;&amp;&apos;&quot;\"/>")[0] match
+        Start(_, attrs, _) -> assert_eq(attrs[0].value, "<>&'\"")
+        _ -> assert(false, "a start tag")
+
+@test
+an_attribute_with_every_predefined_character_is_written_and_read_back()
+    var t = empty_tree()
+    val e = t.add_element(0, name_of("", "e", ""))
+    t.add_attr(e, Attr(name_of("", "a", ""), "<>&'\""))
+    assert_eq(written(t), "<e a=\"&lt;>&amp;'&quot;\"/>")
+    assert(round_trips(t))
+
+@test
+whitespace_character_references_in_an_attribute_survive_normalisation()
+    val t = parse("<r a='&#9;&#10;&#13; x'/>").unwrap()
+    assert_eq(t.attr(root_of(t), "a"), Some("\t\n\r x"))
+    assert(round_trips(t))
+
+@test
+a_predefined_entity_may_be_redeclared_and_keeps_its_meaning()
+    assert_eq(root_text("<!DOCTYPE r [<!ENTITY lt '&#38;#60;'>]><r>&lt;</r>"), "<")
+
+// -- CDATA ----------------------------------------------------------------------------------------
+
+@test
+an_empty_cdata_section_merged_leaves_no_node()
+    val t = parse("<r><![CDATA[]]></r>").unwrap()
+    assert_eq(t.children(root_of(t)).len(), 0)
+
+@test
+an_empty_cdata_section_kept_is_an_empty_node()
+    val t = parse_with("<r><![CDATA[]]></r>", true, keeping_cdata()).unwrap()
+    val kids = t.children(root_of(t))
+    assert_eq(kids.len(), 1)
+    assert(t.kind(kids[0]) == CDataNode)
+    assert_eq(t.nodes[kids[0]].value, "")
+
+@test
+the_reader_hands_over_an_empty_cdata_section()
+    assert_eq(evs("<r><![CDATA[]]></r>")[1], Event.CData(""))
+
+@test
+a_cdata_section_may_end_in_one_bracket()
+    assert_eq(root_text("<r><![CDATA[x]]]></r>"), "x]")
+
+@test
+a_cdata_section_may_end_in_two_brackets()
+    assert_eq(root_text("<r><![CDATA[x]]]]></r>"), "x]]")
+
+@test
+a_cdata_end_split_across_two_sections_reads_as_one_text()
+    assert_eq(root_text("<r><![CDATA[]]]]><![CDATA[>]]></r>"), "]]>")
+
+@test
+a_cdata_end_split_across_two_sections_kept_is_two_nodes()
+    val t = parse_with("<r><![CDATA[]]]]><![CDATA[>]]></r>", true, keeping_cdata()).unwrap()
+    val kids = t.children(root_of(t))
+    assert_eq(kids.len(), 2)
+    assert_eq(t.nodes[kids[0]].value, "]]")
+    assert_eq(t.nodes[kids[1]].value, ">")
+
+@test
+the_reader_hands_over_each_half_of_a_split_cdata_end()
+    val got = evs("<r><![CDATA[a]]]]><![CDATA[>b]]></r>")
+    assert_eq(got[1], Event.CData("a]]"))
+    assert_eq(got[2], Event.CData(">b"))
+
+@test
+text_may_hold_brackets_not_followed_by_a_greater_than()
+    assert_eq(root_text("<r>]]</r>"), "]]")
+    assert_eq(root_text("<r>]] ></r>"), "]] >")
+    assert_eq(rreason("<r>]] ></r>"), "accepted")
+
+@test
+a_cdata_end_alone_is_written_split_and_reads_back()
+    val t = holding(CDataNode, "]]>")
+    assert_eq(written(t), "<e><![CDATA[]]]]><![CDATA[>]]></e>")
+    assert_eq(root_text(written(t)), "]]>")
+
+@test
+two_cdata_ends_in_a_row_are_each_split()
+    val t = holding(CDataNode, "]]>]]>")
+    assert_eq(written(t), "<e><![CDATA[]]]]><![CDATA[>]]]]><![CDATA[>]]></e>")
+    assert_eq(root_text(written(t)), "]]>]]>")
+
+@test
+an_empty_cdata_node_is_written_as_an_empty_section()
+    assert_eq(written(holding(CDataNode, "")), "<e><![CDATA[]]></e>")
+
+@test
+a_cdata_node_ending_in_brackets_is_written_whole()
+    val t = holding(CDataNode, "a]]")
+    assert_eq(written(t), "<e><![CDATA[a]]]]></e>")
+    assert_eq(root_text(written(t)), "a]]")
+
+// -- processing instructions ----------------------------------------------------------------------
+
+@test
+the_pi_target_xml_in_lower_case_is_refused_inside_a_document()
+    assert_eq(dreason("<r><?xml x?></r>"), "pi")
+    assert_eq(rreason("<r><?xml x?></r>"), "pi")
+
+@test
+the_pi_target_xml_in_upper_case_is_refused()
+    assert_eq(dreason("<r><?XML?></r>"), "pi")
+    assert_eq(rreason("<r><?XML?></r>"), "pi")
+
+@test
+the_pi_target_xml_in_mixed_case_is_refused()
+    assert_eq(dreason("<?xMl x?><r/>"), "pi")
+    assert_eq(rreason("<?xMl x?><r/>"), "pi")
+
+@test
+a_pi_target_that_only_begins_with_xml_is_allowed()
+    assert_eq(dreason("<?xml-stylesheet href='a'?><r><?xmlfoo?><?xm?></r>"), "accepted")
+    assert_eq(rreason("<?xml-stylesheet href='a'?><r><?xmlfoo?><?xm?></r>"), "accepted")
+
+@test
+a_pi_with_no_data_has_empty_data()
+    val t = parse("<r><?p?></r>").unwrap()
+    val pi = t.children(root_of(t))[0]
+    assert_eq(t.name(pi).local, "p")
+    assert_eq(t.nodes[pi].value, "")
+    assert_eq(evs("<r><?p?></r>")[1], Event.Pi("p", ""))
+
+@test
+a_pi_with_only_spaces_has_empty_data()
+    val t = parse("<r><?p   ?></r>").unwrap()
+    assert_eq(t.nodes[t.children(root_of(t))[0]].value, "")
+    assert_eq(evs("<r><?p   ?></r>")[1], Event.Pi("p", ""))
+
+@test
+a_pi_loses_its_leading_spaces_and_keeps_its_trailing_ones()
+    val t = parse("<r><?p   x  ?></r>").unwrap()
+    assert_eq(t.nodes[t.children(root_of(t))[0]].value, "x  ")
+    assert_eq(evs("<r><?p   x  ?></r>")[1], Event.Pi("p", "x  "))
+
+@test
+a_pi_may_end_its_data_with_a_question_mark()
+    val t = parse("<r><?p x??></r>").unwrap()
+    assert_eq(t.nodes[t.children(root_of(t))[0]].value, "x?")
+    assert_eq(evs("<r><?p x??></r>")[1], Event.Pi("p", "x?"))
+
+@test
+a_pi_with_empty_data_is_written_without_a_space()
+    assert_eq(written(with_pi("p", "")), "<e><?p?></e>")
+
+@test
+a_pi_ending_in_a_question_mark_is_written_and_read_back()
+    val t = with_pi("p", "x?")
+    assert_eq(written(t), "<e><?p x??></e>")
+    assert(round_trips(t))
+
+@test
+the_pi_target_xml_in_any_case_is_refused_by_the_serializer()
+    assert_eq(written(with_pi("xml", "")), "refused:pi")
+    assert_eq(written(with_pi("XmL", "")), "refused:pi")
+    assert_eq(written(with_pi("xml-stylesheet", "a")), "<e><?xml-stylesheet a?></e>")
+
+// -- namespaces -----------------------------------------------------------------------------------
+
+private val UNDECLARE = "<r xmlns='u'><s xmlns=''><t/></s><v/></r>"
+
+@test
+undeclaring_the_default_namespace_takes_it_away_below()
+    val t = parse(UNDECLARE).unwrap()
+    val r = root_of(t)
+    val s = t.child(r, "s").unwrap()
+    assert_eq(t.name(r).ns, "u")
+    assert_eq(t.name(s).ns, "")
+    assert_eq(t.name(t.child(s, "t").unwrap()).ns, "")
+    assert_eq(t.name(t.child(r, "v").unwrap()).ns, "u")
+
+@test
+the_reader_undeclares_the_default_namespace_the_same_way()
+    var seen: Buf[string] = buf()
+
+    for e in evs(UNDECLARE)
+        e match
+            Start(n, _, _) -> seen.push(s"${n.local}=${n.ns}")
+            _ -> ()
+
+    assert_eq(seen.view(), ["r=u", "s=", "t=", "v=u"])
+
+@test
+an_undeclared_default_namespace_is_written_back_as_an_empty_declaration()
+    var t = empty_tree()
+    val r = t.add_element(0, name_of("", "r", "u"))
+    t.add_element(r, name_of("", "s", ""))
+    val s = written(t)
+    assert_eq(s, "<r xmlns=\"u\"><s xmlns=\"\"/></r>")
+
+    // The declarations the serializer added are in the tree read back; the names are as built.
+    val back = parse(s).unwrap()
+    val br = root_of(back)
+    assert_eq(back.name(br).ns, "u")
+    assert_eq(back.name(back.child(br, "s").unwrap()).ns, "")
+
+@test
+undeclaring_a_default_namespace_that_was_never_declared_is_harmless()
+    val t = parse("<r xmlns=''/>").unwrap()
+    assert_eq(t.name(root_of(t)).ns, "")
+
+private val REBIND = "<p:r xmlns:p='a'><p:s xmlns:p='b'><p:t/></p:s><p:v/></p:r>"
+
+@test
+rebinding_a_prefix_holds_for_the_element_and_below_only()
+    val t = parse(REBIND).unwrap()
+    val r = root_of(t)
+    val s = t.child(r, "s").unwrap()
+    assert_eq(t.name(r).ns, "a")
+    assert_eq(t.name(s).ns, "b")
+    assert_eq(t.name(t.child(s, "t").unwrap()).ns, "b")
+    assert_eq(t.name(t.child(r, "v").unwrap()).ns, "a")
+
+@test
+the_reader_rebinds_a_prefix_the_same_way()
+    var seen: Buf[string] = buf()
+
+    for e in evs(REBIND)
+        e match
+            Start(n, _, _) -> seen.push(s"${n.local}=${n.ns}")
+            End(n) -> seen.push(s"/${n.local}=${n.ns}")
+            _ -> ()
+
+    assert_eq(seen.view(), ["r=a", "s=b", "t=b", "/t=b", "/s=b", "v=a", "/v=a", "/r=a"])
+
+@test
+a_rebound_prefix_is_written_and_read_back()
+    assert(round_trips(parse(REBIND).unwrap()))
+
+@test
+the_xml_prefix_needs_no_declaration()
+    val t = parse("<r xml:lang='en'/>").unwrap()
+    assert_eq(t.attr_ns(root_of(t), XML_NS, "lang"), Some("en"))
+    assert_eq(rreason("<r xml:lang='en'/>"), "accepted")
+
+@test
+the_xml_prefix_declared_to_its_own_namespace_is_read()
+    val text = "<r xmlns:xml='http://www.w3.org/XML/1998/namespace' xml:lang='en'/>"
+    assert_eq(dreason(text), "accepted")
+    assert_eq(rreason(text), "accepted")
+
+@test
+the_xmlns_prefix_may_not_name_an_element_or_attribute()
+    assert_eq(dreason("<xmlns:r/>"), "namespace")
+    assert_eq(rreason("<xmlns:r/>"), "namespace")
+    assert_eq(dreason("<r xmlns:a='u' a:b='1' xmlns:c='v' xmlns:xmlns='w'/>"), "namespace")
+
+@test
+an_xml_prefixed_attribute_is_written_without_a_declaration()
+    var t = empty_tree()
+    val e = t.add_element(0, name_of("", "e", ""))
+    t.add_attr(e, Attr(name_of("xml", "lang", XML_NS), "en"))
+    assert_eq(written(t), "<e xml:lang=\"en\"/>")
+
+@test
+names_are_taken_as_written_with_namespaces_off()
+    val off = ParseOptions(false, false, false, MAX_DEPTH, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)
+    assert_eq(oreason("<p:r/>", off), "accepted")
+    assert_eq(oreason("<a:b:c xmlns:p=''/>", off), "accepted")
+
+// -- every reason, reached ------------------------------------------------------------------------
+
+@test
+reason_unexpected_eof()
+    assert_eq(dreason("<r"), "unexpected_eof")
+
+@test
+reason_invalid_char()
+    assert_eq(dreason("<r>\u{0}</r>"), "invalid_char")
+
+@test
+reason_name()
+    assert_eq(dreason("<r><-/></r>"), "name")
+
+@test
+reason_xml_declaration()
+    assert_eq(dreason("<?xml ?><r/>"), "xml_declaration")
+
+@test
+reason_version()
+    assert_eq(dreason("<?xml version='1.x'?><r/>"), "version")
+
+@test
+reason_encoding()
+    assert_eq(dreason("<?xml version='1.0' encoding='UTF-16'?><r/>"), "encoding")
+
+@test
+reason_standalone()
+    assert_eq(dreason("<?xml version='1.0' standalone='YES'?><r/>"), "standalone")
+
+@test
+reason_doctype()
+    assert_eq(dreason("<r/><!DOCTYPE r>"), "doctype")
+
+@test
+reason_markup_declaration()
+    assert_eq(dreason("<!DOCTYPE r [<!ELEMENT r>]><r/>"), "markup_declaration")
+
+@test
+reason_pe_in_internal_subset()
+    assert_eq(dreason("<!DOCTYPE r [<!ENTITY % p 'x'><!ENTITY e '%p;'>]><r/>"), "pe_in_internal_subset")
+
+@test
+reason_comment()
+    assert_eq(dreason("<r><!--a--b--></r>"), "comment")
+
+@test
+reason_pi()
+    assert_eq(dreason("<r><?xml?></r>"), "pi")
+
+@test
+reason_cdata()
+    assert_eq(dreason("<r><![CDATA[x</r>"), "cdata")
+
+@test
+reason_cdata_end_in_text()
+    assert_eq(dreason("<r>]]></r>"), "cdata_end_in_text")
+
+@test
+reason_tag()
+    assert_eq(dreason("<r a='1'b='2'/>"), "tag")
+
+@test
+reason_mismatched_tag()
+    assert_eq(dreason("<r></s>"), "mismatched_tag")
+
+@test
+reason_unclosed_element()
+    assert_eq(dreason("<r>"), "unclosed_element")
+
+@test
+reason_attribute()
+    assert_eq(dreason("<r a/>"), "attribute")
+
+@test
+reason_duplicate_attribute()
+    assert_eq(dreason("<r a='1' a='1'/>"), "duplicate_attribute")
+
+@test
+reason_lt_in_attribute()
+    assert_eq(dreason("<r a='<'/>"), "lt_in_attribute")
+
+@test
+reason_reference()
+    assert_eq(dreason("<r>&;</r>"), "reference")
+
+@test
+reason_char_reference()
+    assert_eq(dreason("<r>&#xD800;</r>"), "char_reference")
+
+@test
+reason_undeclared_entity()
+    assert_eq(dreason("<r>&e;</r>"), "undeclared_entity")
+
+@test
+reason_recursive_entity()
+    assert_eq(dreason("<!DOCTYPE r [<!ENTITY e '&e;'>]><r>&e;</r>"), "recursive_entity")
+
+@test
+reason_unparsed_entity()
+    assert_eq(dreason("<!DOCTYPE r [<!NOTATION n SYSTEM 'n'><!ENTITY e SYSTEM 'e' NDATA n>]><r>&e;</r>"), "unparsed_entity")
+
+@test
+reason_external_entity_in_attribute()
+    assert_eq(dreason("<!DOCTYPE r [<!ENTITY e SYSTEM 'e.xml'>]><r a='&e;'/>"), "external_entity_in_attribute")
+
+@test
+reason_entity_content()
+    assert_eq(dreason("<!DOCTYPE r [<!ENTITY e '</r><r>'>]><r>&e;</r>"), "entity_content")
+
+@test
+reason_namespace()
+    assert_eq(dreason("<p:r/>"), "namespace")
+
+@test
+reason_not_a_document()
+    assert_eq(dreason("<r/><r/>"), "not_a_document")
+
+@test
+reason_depth_limit()
+    assert_eq(oreason("<r><e/></r>", limits(1, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)), "depth_limit")
+
+@test
+reason_entity_depth_limit()
+    assert_eq(oreason("<!DOCTYPE r [<!ENTITY e 'x'>]><r>&e;</r>", limits(MAX_DEPTH, 0, MAX_ENTITY_BYTES)), "entity_depth_limit")
+
+@test
+reason_entity_expansion_limit()
+    assert_eq(oreason("<!DOCTYPE r [<!ENTITY e 'x'>]><r>&e;</r>", limits(MAX_DEPTH, MAX_ENTITY_DEPTH, 0)), "entity_expansion_limit")
+
+@test
+reason_invalid_utf8()
+    val bytes: [3]u8 = [u8('<'), 0xC0, u8('>')]
+    assert_eq(parse_bytes(bytes).map(t -> t.len()).map_err(e -> e.reason), Err("invalid_utf8"))
+
+@test
+reason_node_from_the_serializer()
+    assert_eq(written_at(empty_tree(), 7, serialize_options()), "refused:node")
+
+@test
+reason_invalid_char_from_the_serializer()
+    assert_eq(written(holding(TextNode, "\u{1}")), "refused:invalid_char")
+
+@test
+reason_comment_from_the_serializer()
+    assert_eq(written(holding(CommentNode, "a--b")), "refused:comment")
+
+@test
+reason_pi_from_the_serializer()
+    assert_eq(written(with_pi("p", "a?>b")), "refused:pi")
+
+@test
+reason_name_from_the_serializer()
+    var t = empty_tree()
+    t.add_element(0, name_of("", "1e", ""))
+    assert_eq(written(t), "refused:name")
+
+@test
+reason_namespace_from_the_serializer()
+    var t = empty_tree()
+    t.add_element(0, name_of("p", "e", ""))
+    assert_eq(written(t), "refused:namespace")
+
+@test
+reason_duplicate_attribute_from_the_serializer()
+    var t = empty_tree()
+    val e = t.add_element(0, name_of("", "e", ""))
+    t.add_attr(e, Attr(name_of("", "a", ""), "1"))
+    t.add_attr(e, Attr(name_of("", "a", ""), "2"))
+    assert_eq(written(t), "refused:duplicate_attribute")
+
+@test
+reason_version_from_the_serializer()
+    var t = deep_tree(1)
+    t.version = "2.0"
+    assert_eq(written_at(t, 0, SerializeOptions(false, true, false)), "refused:version")
+
+@test
+reason_not_a_document_from_the_serializer()
+    assert_eq(written_at(parse_content("<a/><b/>").unwrap(), 0, SerializeOptions(true, false, false)), "refused:not_a_document")
+
+@test
+reason_order_from_the_writer()
+    var w = writer()
+    w.close()
+    assert_eq(wreason(w), "order")
+
+@test
+reason_unclosed_element_from_the_writer()
+    var w = writer()
+    w.open("r")
+    assert_eq(wreason(w), "unclosed_element")
+
+@test
+reason_not_a_document_from_the_writer()
+    assert_eq(wreason(writer()), "not_a_document")
+
+@test
+reason_name_from_the_writer()
+    var w = writer()
+    w.open("a b")
+    assert_eq(wreason(w), "name")
+
+@test
+reason_namespace_from_the_writer()
+    var w = writer()
+    w.open("r")
+    w.ns("xmlns", "u")
+    w.close()
+    assert_eq(wreason(w), "namespace")
+
+@test
+reason_comment_from_the_writer()
+    var w = writer()
+    w.open("r")
+    w.comment("a-")
+    w.close()
+    assert_eq(wreason(w), "comment")
+
+@test
+reason_pi_from_the_writer()
+    var w = writer()
+    w.open("r")
+    w.pi("p", "?>")
+    w.close()
+    assert_eq(wreason(w), "pi")
+
+@test
+reason_invalid_char_from_the_writer()
+    var w = writer()
+    w.open("r")
+    w.text("\u{b}")
+    w.close()
+    assert_eq(wreason(w), "invalid_char")

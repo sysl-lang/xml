@@ -207,6 +207,52 @@ w3c_not_wf_refused()
     assert_eq(refused, 132)
 end w3c_not_wf_refused
 
+// The reason the pull reader refuses `text` with, every event drawn, or "" where it accepts it.
+private reader_reason(text: string) -> string
+    var r = reader(text)
+
+    loop
+        r.next() match
+            Ok(Eof) -> return ""
+            Ok(_) -> ()
+            Err(e) -> return e.reason
+end reader_reason
+
+// The cases where the reader stops at a reference to an entity the DOCTYPE declares
+// (`undeclared_entity`, since it does not read the DTD) and the tree parser, which expands it, finds
+// the fault inside the replacement text or further on.
+private val DTD_ENTITY_CASES = ["071", "074", "075", "083", "088", "090", "092", "103", "104", "115", "116",
+    "117", "119", "120", "153", "159", "181", "182"]
+
+@test("where the reader and the tree parser both refuse a W3C not-well-formed case, they give the same reason")
+w3c_not_wf_reasons_agree()
+    val dir = s"${suite()}/not-wf/sa"
+    var differ: Buf[string] = buf()
+    var entity: Buf[string] = buf()
+    var both = 0
+
+    for id in NOT_WF
+        val name = s"$id.xml"
+        val bytes = read_bytes(s"$dir/$name").unwrap()
+        val rr = text_of(bytes).map(t -> reader_reason(t)).unwrap_or("invalid_utf8")
+
+        parse_bytes(bytes) match
+            Ok(_) -> ()
+            Err(e) ->
+                if !rr.is_empty() then
+                    both += 1
+                    if rr == e.reason then
+                        ()
+                    elif rr == "undeclared_entity" then
+                        entity.push(s"$id")
+                    else
+                        differ.push(s"$name: reader $rr, tree ${e.reason}")
+
+    assert_eq(differ.view(), [], "the cases where the two name the fault differently")
+    assert_eq(entity.view(), DTD_ENTITY_CASES[..], "the cases decided by an entity the DTD declares")
+    assert_eq(both, 132)
+end w3c_not_wf_reasons_agree
+
 @test("every valid case of the W3C suite reads to its canonical output")
 w3c_valid_canonical()
     val dir = s"${suite()}/valid/sa"

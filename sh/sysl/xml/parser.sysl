@@ -201,7 +201,7 @@ struct Tree
 
         out
 
-    /** Whether the value is a document (`IS DOCUMENT`): at the top level exactly one element, and
+    /** Whether the value is a document: at the top level exactly one element, and
      * otherwise only comments, processing instructions and whitespace text.
      */
     is_document(self) -> bool = self.document_element().is_some()
@@ -296,9 +296,10 @@ private xml_no_name() -> Name = name_of("", "", "")
 /** How a text is parsed. `namespaces` applies Namespaces in XML 1.0 (off, names are taken as written
  * and `xmlns` attributes are ordinary ones). `keep_cdata` keeps CDATA sections as their own nodes
  * rather than merging them into the text around them; at the top level of content a CDATA section is
- * always its own node, since it keeps the value from being a document (`IS DOCUMENT`). `strip_whitespace` drops text nodes that are
- * only whitespace (`xmlparse(… STRIP WHITESPACE)`). The three limits bound element nesting, entity
- * nesting and the bytes entity expansion may produce.
+ * always its own node, since it keeps the value from being a document (`Tree.is_document`).
+ * `strip_whitespace` drops text nodes that are only whitespace. The three limits bound element
+ * nesting (`depth_limit`), entity nesting (`entity_depth_limit`) and the bytes entity expansion may
+ * produce (`entity_expansion_limit`).
  */
 struct ParseOptions
     namespaces: bool
@@ -1910,7 +1911,7 @@ private xml_pubid_char(c: u8) -> bool
         c == u8('%')
 
 /** Whether `e` matches `EncName`. */
-private xml_enc_name(e: string) -> bool
+private[xml] xml_enc_name(e: string) -> bool
     if e.len == 0 then return false
 
     for i in 0..<e.len
@@ -1922,7 +1923,7 @@ private xml_enc_name(e: string) -> bool
     true
 
 /** Whether encoding name `e` is UTF-8, ignoring case. */
-private xml_is_utf8_name(e: string) -> bool
+private[xml] xml_is_utf8_name(e: string) -> bool
     if e.len != 5 then return false
 
     (e.bytes[0] | 0x20) == u8('u') && (e.bytes[1] | 0x20) == u8('t') && (e.bytes[2] | 0x20) == u8('f') &&

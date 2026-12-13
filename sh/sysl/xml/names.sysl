@@ -57,8 +57,10 @@ struct NsDecl derives Eq
 // point into the text itself.
 //
 // **`reason` is one stable word naming the rule broken** (`mismatched_tag`, `undeclared_entity`,
-// `depth_limit`, ...; `parse_with` lists them), which a caller may map to codes of its own and match
-// on; `message` is for people and may change wording. An error writing a tree names the node at fault
+// `depth_limit`, ...), which a caller may map to codes of its own and match on; `message` is for
+// people and may change wording. `parse_with` lists the reasons reading gives, and the pull reader
+// gives the same word for the same fault; `text_of` adds `invalid_utf8`, `serialize_tree` adds `node`
+// and the streaming writer adds `order` (a call made where it may not be). An error writing a tree names the node at fault
 // in `node`, and has no line, column or offset (all 0); an error reading text has `node == NO_NODE`.
 struct XmlError derives Eq
     reason: string

@@ -252,7 +252,7 @@ declaration_errors()
     assert_eq(refusal("<?xml version='2.0'?><r/>"), "1:1: `2.0` is not an XML 1.x version number")
     assert_eq(refusal("<?xml encoding='UTF-8'?><r/>"), "1:7: expected `version` in the XML declaration at 1:1, found `e`")
     assert_eq(refusal("<?xml version='1.0' encoding='latin1'?><r/>"),
-        "1:21: the encoding `latin1` is not supported; this reader takes UTF-8 (and US-ASCII, which is part of it)")
+        "1:21: the encoding `latin1` is not supported; this reader takes UTF-8 only")
     assert_eq(refusal("<?xml version='1.0' standalone='maybe'?><r/>"), "1:21: `standalone` is `yes` or `no`, not `maybe`")
     assert_eq(refusal("<?xml version='1.0'encoding='UTF-8'?><r/>"), "1:20: expected whitespace before `encoding`, found `e`")
     assert_eq(refusal("<?xml version='1.0' standalone='yes' encoding='UTF-8'?><r/>"), "1:38: expected `?>` to end the XML declaration, found `e`")

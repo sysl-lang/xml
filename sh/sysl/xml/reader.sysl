@@ -132,28 +132,32 @@ struct Reader
             None ->
                 val n = self.open.len() - 1
 
-                Err(self.fail(self.s.offset,
+                Err(self.fail(self.s.offset, "unclosed_element",
                     s"the input ended inside `<${self.open[n]}>`, opened at ${self.loc(self.opened[n])}"))
             Some(c) -> if c == u8('<') then self.markup() else self.chars()
     end next
 
     // -- errors -----------------------------------------------------------------------------------
 
-    // The reader's errors all carry the reason `not_well_formed`; the tree parser's name the rule.
-    private fail(self, at: usize, message: string) -> XmlError =
-        fail_at(self.text.bytes, at, "not_well_formed", message)
+    // An error at byte `at`. `reason` is the word the tree parser gives the same fault (`parse_with`
+    // lists them), so a caller matching on reasons treats the two alike.
+    private fail(self, at: usize, reason: string, message: string) -> XmlError =
+        fail_at(self.text.bytes, at, reason, message)
 
     private loc(self, at: usize) -> string = source("xml", self.text.bytes).locate(at).to_string()
 
-    // "expected X, found Y", with Y the character at `at` or the end of the input.
-    private expected(self, at: usize, want: string) -> XmlError
+    // "expected X, found Y", with Y the character at `at` or the end of the input. The reason is
+    // `reason`, or `unexpected_eof` where the input ended, as the tree parser says.
+    private expected(self, at: usize, reason: string, want: string) -> XmlError
         val src = source("xml", self.text.bytes)
         var end = at + 1
 
         while end < self.text.len && (self.text.bytes[end] & 0xC0) == 0x80
             end += 1
 
-        fail_at(self.text.bytes, at, "not_well_formed", s"expected $want, found ${found_at(src, Span(at, end))}")
+        val why = if at >= self.text.len then "unexpected_eof" else reason
+
+        fail_at(self.text.bytes, at, why, s"expected $want, found ${found_at(src, Span(at, end))}")
     end expected
 
     // -- the document around the root element --------------------------------------------------
@@ -181,7 +185,7 @@ struct Reader
         self.s.peek() match
             None ->
                 if !self.seen_root then
-                    return Err(self.expected(self.s.offset, "the root element"))
+                    return Err(self.fail(self.s.offset, "not_a_document", "expected the root element, found the end of the input"))
 
                 self.done = true
                 Ok(Eof)
@@ -190,7 +194,7 @@ struct Reader
 
                 val where = if self.seen_root then "after the root element" else "before the root element"
 
-                Err(self.fail(self.s.offset, s"text is not allowed $where; a document's text is inside its root element"))
+                Err(self.fail(self.s.offset, "not_a_document", s"text is not allowed $where; a document's text is inside its root element"))
     end outside
 
     // Whatever begins with `<`.
@@ -200,18 +204,18 @@ struct Reader
         if self.s.accept_seq("<?".bytes) then return self.pi(at)
 
         if self.s.accept_seq("<!--".bytes) then
-            return Ok(Comment(self.raw_until("-->".bytes, "comment", at)?))
+            return Ok(Comment(self.raw_until("-->".bytes, "comment", "comment", at)?))
 
         if self.s.accept_seq("<![CDATA[".bytes) then
             if self.open.is_empty() then
-                return Err(self.fail(at, "a CDATA section is not allowed outside the root element"))
+                return Err(self.fail(at, "not_a_document", "a CDATA section is not allowed outside the root element"))
 
-            return Ok(CData(self.raw_until("]]>".bytes, "CDATA section", at)?))
+            return Ok(CData(self.raw_until("]]>".bytes, "cdata", "CDATA section", at)?))
 
         if self.s.accept_seq("<!DOCTYPE".bytes) then return self.doctype(at)
 
         if self.s.starts_with("<!".bytes) then
-            return Err(self.fail(at, "expected `<!--`, `<![CDATA[` or `<!DOCTYPE` after `<!`"))
+            return Err(self.fail(at, if self.open.is_empty() then "not_a_document" else "tag", "expected `<!--`, `<![CDATA[` or `<!DOCTYPE` after `<!`"))
 
         if self.s.accept_seq("</".bytes) then return self.end_tag(at)
 
@@ -229,26 +233,28 @@ struct Reader
         val version = self.decl_value("version", at)?
 
         if !is_version(version) then
-            return Err(self.fail(at, s"`$version` is not an XML 1.x version number"))
+            return Err(self.fail(at, "version", s"`$version` is not an XML 1.x version number"))
 
         self.version = version
 
         var ws = self.s.accept_while_set(SPACE)
 
         if self.s.starts_with("encoding".bytes) then
-            if ws == 0 then return Err(self.expected(self.s.offset, "whitespace before `encoding`"))
+            if ws == 0 then return Err(self.expected(self.s.offset, "xml_declaration", "whitespace before `encoding`"))
 
             val m = self.s.offset
             val enc = self.decl_value("encoding", at)?
 
-            if !eq_fold(enc, "UTF-8") && !eq_fold(enc, "UTF8") && !eq_fold(enc, "US-ASCII") then
-                return Err(self.fail(m, s"the encoding `$enc` is not supported; this reader takes UTF-8 (and US-ASCII, which is part of it)"))
+            if !xml_enc_name(enc) then return Err(self.fail(m, "xml_declaration", s"`$enc` is not an encoding name"))
+
+            if !xml_is_utf8_name(enc) then
+                return Err(self.fail(m, "encoding", s"the encoding `$enc` is not supported; this reader takes UTF-8 only"))
 
             self.encoding = enc
             ws = self.s.accept_while_set(SPACE)
 
         if self.s.starts_with("standalone".bytes) then
-            if ws == 0 then return Err(self.expected(self.s.offset, "whitespace before `standalone`"))
+            if ws == 0 then return Err(self.expected(self.s.offset, "xml_declaration", "whitespace before `standalone`"))
 
             val m = self.s.offset
             val sd = self.decl_value("standalone", at)?
@@ -258,12 +264,12 @@ struct Reader
             elif sd == "no" then
                 Some(false)
             else
-                return Err(self.fail(m, s"`standalone` is `yes` or `no`, not `$sd`"))
+                return Err(self.fail(m, "standalone", s"`standalone` is `yes` or `no`, not `$sd`"))
 
             self.s.accept_while_set(SPACE)
 
         if !self.s.accept_seq("?>".bytes) then
-            return Err(self.expected(self.s.offset, "`?>` to end the XML declaration"))
+            return Err(self.expected(self.s.offset, "xml_declaration", "`?>` to end the XML declaration"))
 
         Ok(())
     end declaration
@@ -272,17 +278,17 @@ struct Reader
     // of the three may hold a reference.
     private decl_value(*self, name: string, decl_at: usize) -> Result[string, XmlError]
         if !self.s.accept_seq(name.bytes) then
-            return Err(self.expected(self.s.offset, s"`$name` in the XML declaration at ${self.loc(decl_at)}"))
+            return Err(self.expected(self.s.offset, "xml_declaration", s"`$name` in the XML declaration at ${self.loc(decl_at)}"))
 
         self.s.accept_while_set(SPACE)
 
-        if !self.s.accept(u8('=')) then return Err(self.expected(self.s.offset, s"`=` after `$name`"))
+        if !self.s.accept(u8('=')) then return Err(self.expected(self.s.offset, "xml_declaration", s"`=` after `$name`"))
 
         self.s.accept_while_set(SPACE)
 
         val q = self.s.peek().unwrap_or(0)
 
-        if q != u8('"') && q != u8('\'') then return Err(self.expected(self.s.offset, s"a quoted value for `$name`"))
+        if q != u8('"') && q != u8('\'') then return Err(self.expected(self.s.offset, "xml_declaration", s"a quoted value for `$name`"))
 
         self.s.bump()
 
@@ -292,7 +298,7 @@ struct Reader
             Some(end) ->
                 self.s.skip(end - start + 1)
                 Ok(self.text[start..<end])
-            None -> Err(self.fail(start - 1, s"the value of `$name` is not closed"))
+            None -> Err(self.fail(start - 1, "unexpected_eof", s"the value of `$name` is not closed"))
     end decl_value
 
     // `<!DOCTYPE root SYSTEM "..." [ ... ]>`. Its shape is checked -- the external identifier, and
@@ -301,33 +307,33 @@ struct Reader
     // inside of a declaration is stepped over rather than parsed.
     private doctype(*self, at: usize) -> Result[Event, XmlError]
         if self.seen_root || !self.open.is_empty() then
-            return Err(self.fail(at, "a DOCTYPE is only allowed before the root element"))
+            return Err(self.fail(at, "doctype", "a DOCTYPE is only allowed before the root element"))
 
-        if self.seen_doctype then return Err(self.fail(at, "a document has at most one DOCTYPE"))
+        if self.seen_doctype then return Err(self.fail(at, "doctype", "a document has at most one DOCTYPE"))
 
         self.seen_doctype = true
 
         if self.s.accept_while_set(SPACE) == 0 then
-            return Err(self.expected(self.s.offset, "whitespace after `<!DOCTYPE`"))
+            return Err(self.expected(self.s.offset, "doctype", "whitespace after `<!DOCTYPE`"))
 
         val name = self.read_name("the root element's name")?
         var ws = self.s.accept_while_set(SPACE)
 
         if self.s.starts_with("SYSTEM".bytes) || self.s.starts_with("PUBLIC".bytes) then
-            if ws == 0 then return Err(self.expected(self.s.offset, "whitespace before the external identifier"))
+            if ws == 0 then return Err(self.expected(self.s.offset, "doctype", "whitespace before the external identifier"))
 
             val public = self.s.starts_with("PUBLIC".bytes)
 
             self.s.skip(6)
 
             if self.s.accept_while_set(SPACE) == 0 then
-                return Err(self.expected(self.s.offset, "whitespace and a quoted literal"))
+                return Err(self.expected(self.s.offset, "markup_declaration", "whitespace and a quoted literal"))
 
             self.literal(public)?
 
             if public then
                 if self.s.accept_while_set(SPACE) == 0 then
-                    return Err(self.expected(self.s.offset, "whitespace and the system literal"))
+                    return Err(self.expected(self.s.offset, "markup_declaration", "whitespace and the system literal"))
 
                 self.literal(false)?
 
@@ -337,7 +343,7 @@ struct Reader
             self.subset(at)?
             self.s.accept_while_set(SPACE)
 
-        if !self.s.accept(u8('>')) then return Err(self.expected(self.s.offset, "`>` to end the DOCTYPE"))
+        if !self.s.accept(u8('>')) then return Err(self.expected(self.s.offset, "doctype", "`>` to end the DOCTYPE"))
 
         Ok(Doctype(self.text[name.start..<name.end]))
     end doctype
@@ -347,7 +353,7 @@ struct Reader
     private literal(*self, public: bool) -> Result[unit, XmlError]
         val q = self.s.peek().unwrap_or(0)
 
-        if q != u8('"') && q != u8('\'') then return Err(self.expected(self.s.offset, "a quoted literal"))
+        if q != u8('"') && q != u8('\'') then return Err(self.expected(self.s.offset, "markup_declaration", "a quoted literal"))
 
         val open_at = self.s.offset
 
@@ -356,14 +362,14 @@ struct Reader
         loop
             val c = self.s.peek() match
                 Some(c) -> c
-                None -> return Err(self.fail(open_at, "the literal is not closed; the input ended inside it"))
+                None -> return Err(self.fail(open_at, "unexpected_eof", "the literal is not closed; the input ended inside it"))
 
             if c == q then
                 self.s.bump()
                 return Ok(())
 
             if public && !PUBID.has(c) then
-                return Err(self.fail(self.s.offset, s"${found_at(source("xml", self.text.bytes), Span(self.s.offset, self.s.offset + 1))} is not allowed in a public identifier"))
+                return Err(self.fail(self.s.offset, "markup_declaration", s"${found_at(source("xml", self.text.bytes), Span(self.s.offset, self.s.offset + 1))} is not allowed in a public identifier"))
 
             self.legal_byte()?
     end literal
@@ -386,7 +392,7 @@ struct Reader
             val here = self.s.offset
             val c = self.s.peek() match
                 Some(c) -> c
-                None -> return Err(self.fail(at, "the DOCTYPE's internal subset is not closed; the input ended inside it"))
+                None -> return Err(self.fail(at, "unexpected_eof", "the DOCTYPE's internal subset is not closed; the input ended inside it"))
 
             if c == u8(']') then
                 self.s.bump()
@@ -396,9 +402,9 @@ struct Reader
                 self.s.bump()
                 self.read_name("a parameter-entity name after `%`")?
 
-                if !self.s.accept(u8(';')) then return Err(self.expected(self.s.offset, "`;` to end the parameter-entity reference"))
+                if !self.s.accept(u8(';')) then return Err(self.expected(self.s.offset, "reference", "`;` to end the parameter-entity reference"))
             elif self.s.accept_seq("<!--".bytes) then
-                self.raw_until("-->".bytes, "comment", here)?
+                self.raw_until("-->".bytes, "comment", "comment", here)?
             elif self.s.accept_seq("<?".bytes) then
                 self.pi(here)?
             elif self.s.accept_seq("<!".bytes) then
@@ -408,14 +414,14 @@ struct Reader
 
                 if !self.s.accept_seq("ELEMENT".bytes) && !self.s.accept_seq("ATTLIST".bytes) &&
                     !self.s.accept_seq("ENTITY".bytes) && !self.s.accept_seq("NOTATION".bytes) then
-                    return Err(self.expected(kw, "`ELEMENT`, `ATTLIST`, `ENTITY` or `NOTATION` after `<!`"))
+                    return Err(self.expected(kw, "markup_declaration", "`ELEMENT`, `ATTLIST`, `ENTITY` or `NOTATION` after `<!`"))
 
                 if self.s.accept_while_set(SPACE) == 0 then
-                    return Err(self.expected(self.s.offset, s"whitespace after `<!${self.text[kw..<self.s.offset]}`"))
+                    return Err(self.expected(self.s.offset, "markup_declaration", s"whitespace after `<!${self.text[kw..<self.s.offset]}`"))
 
                 self.declaration_body(here)?
             else
-                return Err(self.expected(here, "a markup declaration, `]` or a comment in the internal subset"))
+                return Err(self.expected(here, "markup_declaration", "a markup declaration, `]` or a comment in the internal subset"))
     end subset
 
     // The rest of a markup declaration, up to and past its `>`, stepping over quoted literals so that
@@ -424,7 +430,7 @@ struct Reader
         loop
             val c = self.s.peek() match
                 Some(c) -> c
-                None -> return Err(self.fail(at, "the declaration is not closed; the input ended inside it"))
+                None -> return Err(self.fail(at, "unexpected_eof", "the declaration is not closed; the input ended inside it"))
 
             if c == u8('>') then
                 self.s.bump()
@@ -438,7 +444,7 @@ struct Reader
     private start_tag(*self, at: usize) -> Result[Event, XmlError]
         if self.open.is_empty() then
             if self.seen_root then
-                return Err(self.fail(at, "a second root element; a document has exactly one"))
+                return Err(self.fail(at, "not_a_document", "a second root element; a document has exactly one"))
 
             self.seen_root = true
 
@@ -461,9 +467,9 @@ struct Reader
             if self.s.accept(u8('>')) then break
 
             if self.s.at_end() then
-                return Err(self.fail(at, s"the input ended inside the start tag `<$qname`"))
+                return Err(self.fail(at, "unexpected_eof", s"the input ended inside the start tag `<$qname`"))
 
-            if ws == 0 then return Err(self.expected(self.s.offset, "whitespace, `>` or `/>`"))
+            if ws == 0 then return Err(self.expected(self.s.offset, "tag", "whitespace, `>` or `/>`"))
 
             val an_at = self.s.offset
             val an = self.read_name("an attribute name, `>` or `/>`")?
@@ -472,7 +478,7 @@ struct Reader
             self.s.accept_while_set(SPACE)
 
             if !self.s.accept(u8('=')) then
-                return Err(self.expected(self.s.offset, s"`=` after the attribute name `$aq`"))
+                return Err(self.expected(self.s.offset, "attribute", s"`=` after the attribute name `$aq`"))
 
             self.s.accept_while_set(SPACE)
 
@@ -480,14 +486,14 @@ struct Reader
 
             for i in 0..<attrs.len()
                 if attrs[i].name.qname == aq then
-                    return Err(self.fail(an_at, s"the attribute `$aq` is given twice in one start tag"))
+                    return Err(self.fail(an_at, "duplicate_attribute", s"the attribute `$aq` is given twice in one start tag"))
 
             if aq == "xmlns" || (aq.len > 6 && aq.bytes[5] == u8(':') && aq.starts_with("xmlns:")) then
                 val prefix = if aq.len == 5 then "" else aq[6..]
 
                 for i in 0..<decls.len()
                     if decls[i].prefix == prefix then
-                        return Err(self.fail(an_at, s"the attribute `$aq` is given twice in one start tag"))
+                        return Err(self.fail(an_at, "duplicate_attribute", s"the attribute `$aq` is given twice in one start tag"))
 
                 self.check_decl(an_at, prefix, value)?
                 decls.push(NsDecl(prefix, value))
@@ -517,7 +523,7 @@ struct Reader
                     val b = attrs[j]
 
                     if b.name.local == a.name.local && b.name.ns == a.name.ns then
-                        return Err(self.fail(self.attr_at[i],
+                        return Err(self.fail(self.attr_at[i], "duplicate_attribute",
                             s"`${a.name.qname}` and `${b.name.qname}` are the same attribute: both are `${a.name.local}` in `${a.name.ns}`"))
 
         self.open.push(name)
@@ -528,21 +534,29 @@ struct Reader
     end start_tag
 
     private end_tag(*self, at: usize) -> Result[Event, XmlError]
-        val qspan = self.read_name("an element name after `</`")?
+        // Outside the root element an end tag is refused as the tree parser refuses it, whatever its
+        // shape -- `not_a_document`, since a document holds nothing there but comments and processing
+        // instructions.
+        val outside = self.open.is_empty()
+        val qspan = self.read_name("an element name after `</`") match
+            Ok(span) -> span
+            Err(e) -> return Err(if outside then not_a_document(e) else e)
         val qname = self.text[qspan.start..<qspan.end]
 
         self.s.accept_while_set(SPACE)
 
-        if !self.s.accept(u8('>')) then return Err(self.expected(self.s.offset, s"`>` to end `</$qname`"))
+        if !self.s.accept(u8('>')) then
+            val e = self.expected(self.s.offset, "tag", s"`>` to end `</$qname`")
+            return Err(if outside then not_a_document(e) else e)
 
         if self.open.is_empty() then
-            return Err(self.fail(at, s"`</$qname>` closes an element that was never opened"))
+            return Err(self.fail(at, "not_a_document", s"`</$qname>` closes an element that was never opened"))
 
         val n = self.open.len() - 1
         val want = self.open[n].qname
 
         if want != qname then
-            return Err(self.fail(at, s"`</$qname>` does not close `<$want>`, opened at ${self.loc(self.opened[n])}"))
+            return Err(self.fail(at, "mismatched_tag", s"`</$qname>` does not close `<$want>`, opened at ${self.loc(self.opened[n])}"))
 
         Ok(End(self.close()))
     end end_tag
@@ -564,27 +578,27 @@ struct Reader
             Some((p, l)) ->
                 if p.is_empty() || begins_name(l) then return Ok((p, l))
 
-                Err(self.fail(at, s"`$q` is not a qualified name: the part after the colon must begin a name"))
-            None -> Err(self.fail(at, s"`$q` is not a qualified name: a name holds at most one colon, between a prefix and a local part"))
+                Err(self.fail(at, "namespace", s"`$q` is not a qualified name: the part after the colon must begin a name"))
+            None -> Err(self.fail(at, "namespace", s"`$q` is not a qualified name: a name holds at most one colon, between a prefix and a local part"))
     end split
 
     // What `xmlns:prefix="uri"` may say. These are the Namespaces recommendation's constraints.
     private check_decl(self, at: usize, prefix: string, uri: string) -> Result[unit, XmlError]
-        if prefix == "xmlns" then return Err(self.fail(at, "the prefix `xmlns` is bound already and may not be declared"))
+        if prefix == "xmlns" then return Err(self.fail(at, "namespace", "the prefix `xmlns` is bound already and may not be declared"))
 
         if prefix == "xml" && uri != XML_NS then
-            return Err(self.fail(at, s"the prefix `xml` may only be bound to `$XML_NS`"))
+            return Err(self.fail(at, "namespace", s"the prefix `xml` may only be bound to `$XML_NS`"))
 
         if prefix != "xml" && uri == XML_NS then
-            return Err(self.fail(at, s"only the prefix `xml` may be bound to `$XML_NS`"))
+            return Err(self.fail(at, "namespace", s"only the prefix `xml` may be bound to `$XML_NS`"))
 
-        if uri == XMLNS_NS then return Err(self.fail(at, s"no prefix may be bound to `$XMLNS_NS`"))
+        if uri == XMLNS_NS then return Err(self.fail(at, "namespace", s"no prefix may be bound to `$XMLNS_NS`"))
 
         if !prefix.is_empty() && uri.is_empty() then
-            return Err(self.fail(at, s"`xmlns:$prefix=\"\"` cannot undeclare a prefix in XML 1.0"))
+            return Err(self.fail(at, "namespace", s"`xmlns:$prefix=\"\"` cannot undeclare a prefix in XML 1.0"))
 
         if !prefix.is_empty() && !is_ncname(prefix) then
-            return Err(self.fail(at, s"`$prefix` is not a namespace prefix: a prefix is a name with no colon"))
+            return Err(self.fail(at, "namespace", s"`$prefix` is not a namespace prefix: a prefix is a name with no colon"))
 
         Ok(())
     end check_decl
@@ -597,7 +611,7 @@ struct Reader
         if prefix == "xml" then return Ok(XML_NS)
 
         if prefix == "xmlns" then
-            return Err(self.fail(at, "the prefix `xmlns` is reserved for namespace declarations"))
+            return Err(self.fail(at, "namespace", "the prefix `xmlns` is reserved for namespace declarations"))
 
         var i = self.scopes.len()
 
@@ -608,7 +622,7 @@ struct Reader
 
             if d.prefix == prefix then return Ok(d.uri)
 
-        if prefix.is_empty() then Ok("") else Err(self.fail(at, s"the namespace prefix `$prefix` is not declared"))
+        if prefix.is_empty() then Ok("") else Err(self.fail(at, "namespace", s"the namespace prefix `$prefix` is not declared"))
     end resolve
 
     // -- names --------------------------------------------------------------------------------------
@@ -618,7 +632,7 @@ struct Reader
     private read_name(*self, what: string) -> Result[Span, XmlError]
         val m = self.s.offset
 
-        if !self.name_char(true) then return Err(self.expected(m, what))
+        if !self.name_char(true) then return Err(self.expected(m, "name", what))
 
         while self.name_char(false)
             ()
@@ -677,12 +691,12 @@ struct Reader
 
         if c == LEAD_EF then
             if is_non_char(self.text.bytes, at) then
-                return Err(self.fail(at, f"U+${0xFFC0 | (u32(self.text.bytes[at + 2]) & 0x3F)}%04X is not a character XML allows"))
+                return Err(self.fail(at, "invalid_char", f"U+${0xFFC0 | (u32(self.text.bytes[at + 2]) & 0x3F)}%04X is not a character XML allows"))
 
             self.s.bump()
             return Ok(())
 
-        Err(self.fail(at, f"the control character U+${c}%04X is not allowed in XML"))
+        Err(self.fail(at, "invalid_char", f"the control character U+${c}%04X is not allowed in XML"))
     end odd_byte
 
     // A run of character data, up to the next `<`.
@@ -713,7 +727,7 @@ struct Reader
                 seg = self.s.offset
             elif c == u8(']') then
                 if self.s.starts_with("]]>".bytes) then
-                    return Err(self.fail(self.s.offset, "`]]>` is not allowed in text; write `]]&gt;`"))
+                    return Err(self.fail(self.s.offset, "cdata_end_in_text", "`]]>` is not allowed in text; write `]]&gt;`"))
 
                 self.s.bump()
             else
@@ -729,7 +743,7 @@ struct Reader
         val q = self.s.peek().unwrap_or(0)
 
         if q != u8('"') && q != u8('\'') then
-            return Err(self.expected(self.s.offset, "a quoted attribute value"))
+            return Err(self.expected(self.s.offset, "attribute", "a quoted attribute value"))
 
         val open_at = self.s.offset
 
@@ -746,7 +760,7 @@ struct Reader
 
             val c = self.s.peek() match
                 Some(c) -> c
-                None -> return Err(self.fail(open_at, "the attribute value is not closed; the input ended inside it"))
+                None -> return Err(self.fail(open_at, "unexpected_eof", "the attribute value is not closed; the input ended inside it"))
 
             if c == q then
                 val v = self.gathered(start, seg)
@@ -755,7 +769,7 @@ struct Reader
                 return Ok(v)
 
             if c == u8('<') then
-                return Err(self.fail(self.s.offset, "`<` is not allowed in an attribute value; write `&lt;`"))
+                return Err(self.fail(self.s.offset, "lt_in_attribute", "`<` is not allowed in an attribute value; write `&lt;`"))
 
             if c == u8('&') then
                 self.flush(seg)
@@ -785,23 +799,23 @@ struct Reader
             val m = self.s.offset
             val v = read_digits(&self.s, if hex then 16 else 10) match
                 Ok(v) -> v
-                Err(_) -> return Err(self.fail(at, "a character reference is `&#` and decimal digits, or `&#x` and hex digits, then `;`"))
+                Err(_) -> return Err(self.fail(at, "reference", "a character reference is `&#` and decimal digits, or `&#x` and hex digits, then `;`"))
 
             for i in m..<self.s.offset
                 if self.text.bytes[i] == u8('_') then
-                    return Err(self.fail(at, "a character reference may not have `_` in its digits"))
+                    return Err(self.fail(at, "reference", "a character reference may not have `_` in its digits"))
 
             if !self.s.accept(u8(';')) then
-                return Err(self.expected(self.s.offset, "`;` to end the character reference"))
+                return Err(self.expected(self.s.offset, "reference", "`;` to end the character reference"))
 
             if !is_xml_char(v) then
-                return Err(self.fail(at, s"`${self.text[at..<self.s.offset]}` does not name a character XML allows"))
+                return Err(self.fail(at, "char_reference", s"`${self.text[at..<self.s.offset]}` does not name a character XML allows"))
 
             self.sb.push_char(char_from_u32(u32(v)).expect("a Char is a scalar value"))
             return Ok(())
 
         if !self.name_char(true) then
-            return Err(self.fail(at, "`&` must begin a reference such as `&amp;` or `&#38;`; write `&amp;` for an ampersand"))
+            return Err(self.fail(at, "reference", "`&` must begin a reference such as `&amp;` or `&#38;`; write `&amp;` for an ampersand"))
 
         while self.name_char(false)
             ()
@@ -809,7 +823,7 @@ struct Reader
         val name = self.text[at + 1..<self.s.offset]
 
         if !self.s.accept(u8(';')) then
-            return Err(self.expected(self.s.offset, s"`;` to end the reference `&$name`"))
+            return Err(self.expected(self.s.offset, "reference", s"`;` to end the reference `&$name`"))
 
         if name == "lt" then
             self.sb.push_char('<')
@@ -822,16 +836,17 @@ struct Reader
         elif name == "quot" then
             self.sb.push_char('"')
         elif self.entity_decls then
-            return Err(self.fail(at, s"`&$name;` is not one of XML's five entities; entities declared in a DOCTYPE are not expanded by this reader"))
+            return Err(self.fail(at, "undeclared_entity", s"`&$name;` is not one of XML's five entities; entities declared in a DOCTYPE are not expanded by this reader"))
         else
-            return Err(self.fail(at, s"`&$name;` is not one of XML's five entities (`lt`, `gt`, `amp`, `apos`, `quot`)"))
+            return Err(self.fail(at, "undeclared_entity", s"`&$name;` is not one of XML's five entities (`lt`, `gt`, `amp`, `apos`, `quot`)"))
 
         Ok(())
     end reference
 
     // A comment's, a CDATA section's or a processing instruction's text, up to `close`. Line ends are
-    // normalised and refused characters refused; a comment may not hold `--`.
-    private raw_until(*self, close: []const u8, what: string, at: usize) -> Result[string, XmlError]
+    // normalised and refused characters refused; a comment may not hold `--`. Input that ends before
+    // `close` is refused with `reason` (`comment`, `cdata` or `pi`), as the tree parser refuses it.
+    private raw_until(*self, close: []const u8, reason: string, what: string, at: usize) -> Result[string, XmlError]
         val start = self.s.offset
         val stop = RAW_STOP.with(close[0])
         val comment = close[0] == u8('-')
@@ -844,7 +859,7 @@ struct Reader
 
             val c = self.s.peek() match
                 Some(c) -> c
-                None -> return Err(self.fail(at, s"the $what is not closed; the input ended inside it"))
+                None -> return Err(self.fail(at, reason, s"the $what is not closed; the input ended inside it"))
 
             if self.s.starts_with(close) then
                 val v = self.gathered(start, seg)
@@ -853,7 +868,7 @@ struct Reader
                 return Ok(v)
 
             if comment && self.s.starts_with("--".bytes) then
-                return Err(self.fail(self.s.offset, "`--` is not allowed inside a comment"))
+                return Err(self.fail(self.s.offset, "comment", "`--` is not allowed inside a comment"))
 
             if c == u8('\r') then
                 self.flush(seg)
@@ -873,22 +888,25 @@ struct Reader
         val target = self.text[t.start..<t.end]
 
         if eq_fold(target, "xml") then
-            return Err(self.fail(at, if target == "xml" then
+            return Err(self.fail(at, "pi", if target == "xml" then
                 "the XML declaration is only allowed at the very start of the document"
             else
                 s"`$target` is reserved and may not be a processing-instruction target"))
 
         if has_colon(target) then
-            return Err(self.fail(t.start, s"`$target` is not a processing-instruction target: under namespaces it may not hold a colon"))
+            return Err(self.fail(t.start, "namespace", s"`$target` is not a processing-instruction target: under namespaces it may not hold a colon"))
 
         if self.s.accept_seq("?>".bytes) then return Ok(Pi(target, ""))
 
         if self.s.accept_while_set(SPACE) == 0 then
-            return Err(self.expected(self.s.offset, "whitespace or `?>` after the target"))
+            return Err(self.expected(self.s.offset, "pi", "whitespace or `?>` after the target"))
 
-        Ok(Pi(target, self.raw_until("?>".bytes, "processing instruction", at)?))
+        Ok(Pi(target, self.raw_until("?>".bytes, "pi", "processing instruction", at)?))
     end pi
 end Reader
+
+// `e` with the reason `not_a_document`: the fault lies where a document may hold no markup of its kind.
+private not_a_document(e: XmlError) -> XmlError = XmlError("not_a_document", e.message, e.line, e.col, e.offset, e.node)
 
 // `1.` and at least one digit -- every XML 1.x version, which an XML 1.0 processor reads as 1.0.
 private is_version(v: string) -> bool
