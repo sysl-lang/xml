@@ -6,9 +6,10 @@ import sh.sysl.parsing.{Scanner, scanner, ByteSet, byte_set_of, byte_range, Span
 
 // The pull reader: one document, handed out one event at a time.
 //
-// **It is the only tokenizer in the package.** `parse` is a loop over these events that hangs them on
-// a tree, so a document the tree accepts is exactly a document the reader accepts, with the same
-// error at the same place.
+// **It is for a document too large to want as a tree.** It does not read the DTD: a DOCTYPE's shape is
+// checked and its internal subset stepped over, so a reference to an entity declared there is
+// refused, which `parse` -- which does read the internal subset -- would expand. Without a DTD the two
+// accept the same documents.
 //
 // **Well-formedness is checked as the events go by, not afterwards.** An end tag that does not match
 // is refused when it is read; an element left open is refused at the end of the input. A caller that
@@ -138,7 +139,9 @@ struct Reader
 
     // -- errors -----------------------------------------------------------------------------------
 
-    private fail(self, at: usize, message: string) -> XmlError = fail_at(self.text.bytes, at, message)
+    // The reader's errors all carry the reason `not_well_formed`; the tree parser's name the rule.
+    private fail(self, at: usize, message: string) -> XmlError =
+        fail_at(self.text.bytes, at, "not_well_formed", message)
 
     private loc(self, at: usize) -> string = source("xml", self.text.bytes).locate(at).to_string()
 
@@ -150,7 +153,7 @@ struct Reader
         while end < self.text.len && (self.text.bytes[end] & 0xC0) == 0x80
             end += 1
 
-        fail_at(self.text.bytes, at, s"expected $want, found ${found_at(src, Span(at, end))}")
+        fail_at(self.text.bytes, at, "not_well_formed", s"expected $want, found ${found_at(src, Span(at, end))}")
     end expected
 
     // -- the document around the root element --------------------------------------------------

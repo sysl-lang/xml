@@ -7,71 +7,87 @@ module sh.sysl.xml
 private val R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 private val MAIN = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 
-private ns_doc(text: string) -> &Document = parse(text).expect(s"parses: $text")
+private ns_doc(text: string) -> Tree = parse(text).expect(s"parses: $text")
+
+// The namespace URI of the element at `path` (local names, each a child of the one before) below the
+// document element of `d`.
+private ns_at(d: Tree, path: []const string) -> string
+    var i = top(d)
+
+    for p in path
+        i = d.child(i, p).expect(p)
+
+    d.name(i).ns
 
 @test("the default namespace applies to unprefixed elements and never to unprefixed attributes")
 default_namespace()
     val d = ns_doc(s"<sheet xmlns='$MAIN' name='S'><row/></sheet>")
+    val s = top(d)
 
-    assert_eq(d.root.name.ns, MAIN)
-    assert_eq(d.root.name.prefix, "")
-    assert_eq(d.root.attrs[0].name.ns, "")
-    assert_eq(d.root.attr_ns("", "name"), Some("S"))
-    assert_eq(d.root.child("row").unwrap().name.ns, MAIN)
-    assert_eq(d.root.child_ns(MAIN, "row").is_some(), true)
-    assert_eq(d.root.child_ns("", "row").is_none(), true)
+    assert_eq(d.name(s).ns, MAIN)
+    assert_eq(d.name(s).prefix, "")
+    assert_eq(d.nodes[s].attrs[0].name.ns, "")
+    assert_eq(d.attr_ns(s, "", "name"), Some("S"))
+    assert_eq(ns_at(d, ["row"]), MAIN)
+    assert_eq(d.child_ns(s, MAIN, "row").is_some(), true)
+    assert_eq(d.child_ns(s, "", "row").is_none(), true)
 end default_namespace
 
 @test("a prefixed attribute resolves by its URI, whatever the prefix is spelled")
 prefixed_attributes()
-    val a = ns_doc(s"<w xmlns='$MAIN' xmlns:r='$R'><s r:id='rId1' id='plain'/></w>").root.child("s").unwrap()
-    val b = ns_doc(s"<w xmlns='$MAIN' xmlns:rel='$R'><s rel:id='rId1'/></w>").root.child("s").unwrap()
+    val da = ns_doc(s"<w xmlns='$MAIN' xmlns:r='$R'><s r:id='rId1' id='plain'/></w>")
+    val db = ns_doc(s"<w xmlns='$MAIN' xmlns:rel='$R'><s rel:id='rId1'/></w>")
+    val a = da.child(top(da), "s").unwrap()
+    val b = db.child(top(db), "s").unwrap()
 
-    assert_eq(a.attr_ns(R, "id"), Some("rId1"))
-    assert_eq(b.attr_ns(R, "id"), Some("rId1"))
-    assert_eq(a.attr_ns("", "id"), Some("plain"))
-    assert_eq(a.attr("id"), Some("rId1"))
-    assert_eq(a.attrs[0].name, Name("r:id", "r", "id", R))
-    assert_eq(a.attrs[0].name.is(R, "id"), true)
+    assert_eq(da.attr_ns(a, R, "id"), Some("rId1"))
+    assert_eq(db.attr_ns(b, R, "id"), Some("rId1"))
+    assert_eq(da.attr_ns(a, "", "id"), Some("plain"))
+    assert_eq(da.attr(a, "id"), Some("rId1"))
+    assert_eq(da.nodes[a].attrs[0].name, Name("r:id", "r", "id", R))
+    assert_eq(da.nodes[a].attrs[0].name, name_of("r", "id", R))
+    assert_eq(da.nodes[a].attrs[0].name.is(R, "id"), true)
 end prefixed_attributes
 
 @test("declarations are kept apart from attributes, in the order written")
 declarations_are_not_attributes()
     val d = ns_doc(s"<w xmlns='$MAIN' a='1' xmlns:r='$R' r='2'/>")
+    val w = d.nodes[top(d)]
 
-    assert_eq(d.root.attrs.len(), 2)
-    assert_eq(d.root.attr("r"), Some("2"))
-    assert_eq(d.root.decls.len(), 2)
-    assert_eq(d.root.decls[0], NsDecl("", MAIN))
-    assert_eq(d.root.decls[1], NsDecl("r", R))
+    assert_eq(w.attrs.len(), 2)
+    assert_eq(d.attr(top(d), "r"), Some("2"))
+    assert_eq(w.ns.len(), 2)
+    assert_eq(w.ns[0], NsDecl("", MAIN))
+    assert_eq(w.ns[1], NsDecl("r", R))
 end declarations_are_not_attributes
 
 @test("a declaration reaches its element and everything inside, and no further")
 declaration_scope()
     val d = ns_doc("<a:r xmlns:a='u1'><a:x xmlns:a='u2'><a:y/></a:x><a:z/><d xmlns='u3'><e xmlns=''/></d></a:r>")
-    val r = d.root
 
-    assert_eq(r.name.ns, "u1")
-    assert_eq(r.child("x").unwrap().name.ns, "u2")
-    assert_eq(r.child("x").unwrap().child("y").unwrap().name.ns, "u2")
-    assert_eq(r.child("z").unwrap().name.ns, "u1")
-    assert_eq(r.child("d").unwrap().name.ns, "u3")
-    assert_eq(r.child("d").unwrap().child("e").unwrap().name.ns, "")
+    assert_eq(d.name(top(d)).ns, "u1")
+    assert_eq(ns_at(d, ["x"]), "u2")
+    assert_eq(ns_at(d, ["x", "y"]), "u2")
+    assert_eq(ns_at(d, ["z"]), "u1")
+    assert_eq(ns_at(d, ["d"]), "u3")
+    assert_eq(ns_at(d, ["d", "e"]), "")
 end declaration_scope
 
 @test("a declaration may come after the attribute that uses it, in the same start tag")
 declaration_order()
     val d = ns_doc("<p:r p:a='1' xmlns:p='u'/>")
 
-    assert_eq(d.root.name.ns, "u")
-    assert_eq(d.root.attr_ns("u", "a"), Some("1"))
+    assert_eq(d.name(top(d)).ns, "u")
+    assert_eq(d.attr_ns(top(d), "u", "a"), Some("1"))
+
 @test("the `xml` prefix is bound without a declaration, and may be declared to its own URI")
 xml_prefix()
     val d = ns_doc("<r xml:lang='en' xml:space='preserve'/>")
 
-    assert_eq(d.root.attr_ns(XML_NS, "lang"), Some("en"))
-    assert_eq(d.root.attr_ns(XML_NS, "space"), Some("preserve"))
-    assert_eq(ns_doc(s"<xml:r xmlns:xml='$XML_NS'/>").root.name.ns, XML_NS)
+    assert_eq(d.attr_ns(top(d), XML_NS, "lang"), Some("en"))
+    assert_eq(d.attr_ns(top(d), XML_NS, "space"), Some("preserve"))
+    val x = ns_doc(s"<xml:r xmlns:xml='$XML_NS'/>")
+    assert_eq(x.name(top(x)).ns, XML_NS)
 end xml_prefix
 
 @test("an undeclared prefix is refused, on an element or an attribute, where it is used")

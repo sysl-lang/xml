@@ -115,17 +115,20 @@ private[xml] dump_events(text: string) -> string
     d.finish()
 end dump_events
 
-private dump_nodes(d: *Dump, nodes: Buf[Node])
-    for i in 0..<nodes.len()
-        nodes[i] match
-            Elem(e) ->
-                d.start(e.name, e.attrs, e.decls)
-                dump_nodes(d, e.children)
-                d.line(s"E ${expanded(e.name)}")
-            Node.Text(t) -> d.chars(t)
-            Node.CData(t) -> d.chars(t)
-            Node.Comment(t) -> d.line(s"C ${esc(t)}")
-            Node.Pi(t, data) -> d.line(s"P $t ${esc(data)}")
+private dump_nodes(d: *Dump, t: Tree, parent: usize)
+    for i in t.children(parent)
+        val n = t.nodes[i]
+
+        n.kind match
+            ElementNode ->
+                d.start(n.name, n.attrs, n.ns)
+                dump_nodes(d, t, i)
+                d.line(s"E ${expanded(n.name)}")
+            TextNode -> d.chars(n.value)
+            CDataNode -> d.chars(n.value)
+            CommentNode -> d.line(s"C ${esc(n.value)}")
+            PiNode -> d.line(s"P ${n.name.local} ${esc(n.value)}")
+            DocumentNode -> ()
 end dump_nodes
 
 // The tree's reading of `text`, as the dump.
@@ -135,7 +138,7 @@ private[xml] dump_tree(text: string) -> string
         Ok(doc) ->
             var d = dump()
 
-            dump_nodes(&d, doc.children)
+            dump_nodes(&d, doc, doc.root())
             d.finish()
 end dump_tree
 
@@ -184,10 +187,10 @@ fixtures_round_trip()
     for i in 0..<names.len()
         val name = names[i]
         val text = fixture(name)
-        val again = parse(text).unwrap().to_xml().unwrap()
+        val again = parse(text).unwrap().to_xml(0).unwrap()
 
         assert_eq(dump_tree(again), dump_tree(text), name)
 
         // Writing is a fixed point: the second writing is the first, byte for byte.
-        assert_eq(parse(again).unwrap().to_xml(), Ok(again), name)
+        assert_eq(parse(again).unwrap().to_xml(0), Ok(again), name)
 end fixtures_round_trip

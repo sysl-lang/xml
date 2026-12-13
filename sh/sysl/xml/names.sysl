@@ -29,6 +29,11 @@ struct Name derives Eq
     is(self, ns: string, local: string) -> bool = self.local == local && self.ns == ns
 end Name
 
+// The name `prefix:local` -- or `local` alone, where the prefix is "" -- in namespace `ns`, its
+// `qname` spelled from the two so that it always agrees with them.
+name_of(prefix: string, local: string, ns: string) -> Name =
+    Name(if prefix.len == 0 then local else prefix + ":" + local, prefix, local, ns)
+
 impl Display for Name
     display(self, out: *Writer, fmt: FormatSpec) = display_str(self.qname, out, fmt)
 
@@ -50,22 +55,35 @@ struct NsDecl derives Eq
 // The line and column are counted from 1, the column in characters rather than bytes, which is what
 // an editor's status bar says. `offset` is the byte the reader was at, for a caller that wants to
 // point into the text itself.
+//
+// **`reason` is one stable word naming the rule broken** (`mismatched_tag`, `undeclared_entity`,
+// `depth_limit`, ...; `parse_with` lists them), which a caller may map to codes of its own and match
+// on; `message` is for people and may change wording. An error writing a tree names the node at fault
+// in `node`, and has no line, column or offset (all 0); an error reading text has `node == NO_NODE`.
 struct XmlError derives Eq
+    reason: string
+    message: string
     line: usize
     col: usize
     offset: usize
-    message: string
+    node: usize
 
 impl Display for XmlError
     display(self, out: *Writer, fmt: FormatSpec) =
-        display_str(s"${self.line}:${self.col}: ${self.message}", out, fmt)
+        if self.node != NO_NODE then display_str(s"node ${self.node}: ${self.message}", out, fmt)
+        else if self.line == 0 then display_str(self.message, out, fmt)
+        else display_str(s"${self.line}:${self.col}: ${self.message}", out, fmt)
 
 // The error for a byte offset into `text`. The line table is built only here, so a document that
 // reads cleanly never pays for one.
-private[xml] fail_at(text: []const u8, offset: usize, message: string) -> XmlError
+private[xml] fail_at(text: []const u8, offset: usize, reason: string, message: string) -> XmlError
     val loc = source("xml", text).locate(offset)
 
-    XmlError(loc.line, loc.col, offset, message)
+    XmlError(reason, message, loc.line, loc.col, offset, NO_NODE)
+
+// The error writing node `node` of a tree.
+private[xml] fail_node(node: usize, reason: string, message: string) -> XmlError =
+    XmlError(reason, message, 0, 0, 0, node)
 
 // -- character classes ------------------------------------------------------------------------
 

@@ -119,28 +119,32 @@ private canon_text(b: *StrBuilder, t: string)
             b.push_char(c)
 end canon_text
 
-private canon_nodes(b: *StrBuilder, nodes: Buf[Node])
-    for i in 0..<nodes.len()
-        nodes[i] match
-            Elem(e) -> canon_element(b, e)
-            Node.Text(t) -> canon_text(b, t)
-            Node.CData(t) -> canon_text(b, t)
-            Node.Comment(_) -> ()
-            Node.Pi(t, d) ->
+private canon_nodes(b: *StrBuilder, t: Tree, parent: usize)
+    for i in t.children(parent)
+        val n = t.nodes[i]
+
+        n.kind match
+            ElementNode -> canon_element(b, t, i)
+            TextNode -> canon_text(b, n.value)
+            CDataNode -> canon_text(b, n.value)
+            CommentNode -> ()
+            DocumentNode -> ()
+            PiNode ->
                 b.push("<?")
-                b.push(t)
+                b.push(n.name.local)
                 b.push(" ")
-                b.push(d)
+                b.push(n.value)
                 b.push("?>")
 end canon_nodes
 
 // `<name a="v" ...>content</name>`, attributes sorted by name. The canonical form predates
 // namespaces, so a declaration is an attribute like any other.
-private canon_element(b: *StrBuilder, e: &Element)
+private canon_element(b: *StrBuilder, t: Tree, el: usize)
     var attrs: Buf[(string, string)] = buf()
+    val e = t.nodes[el]
 
-    for i in 0..<e.decls.len()
-        val d = e.decls[i]
+    for i in 0..<e.ns.len()
+        val d = e.ns[i]
 
         attrs.push((if d.prefix.is_empty() then "xmlns" else s"xmlns:${d.prefix}", d.uri))
 
@@ -160,19 +164,32 @@ private canon_element(b: *StrBuilder, e: &Element)
         b.push("\"")
 
     b.push(">")
-    canon_nodes(b, e.children)
+    canon_nodes(b, t, el)
     b.push("</")
     b.push(e.name.qname)
     b.push(">")
 end canon_element
 
-private canonical(d: &Document) -> string
+private canonical(d: Tree) -> string
     var b = str_builder()
 
-    canon_nodes(&b, d.children)
+    canon_nodes(&b, d, d.root())
     b.finish()
 
-@test("every not-well-formed case of the W3C suite is refused, but for those inside declarations")
+@test("every not-well-formed case of the W3C suite is refused by the tree parser")
+w3c_not_wf_refused_by_tree()
+    val dir = s"${suite()}/not-wf/sa"
+    var accepted: Buf[string] = buf()
+
+    for id in NOT_WF
+        val name = s"$id.xml"
+
+        if parse_bytes(read_bytes(s"$dir/$name").unwrap()).is_ok() then accepted.push(name)
+
+    assert_eq(accepted.view(), [], "the cases the tree parser accepts")
+end w3c_not_wf_refused_by_tree
+
+@test("every not-well-formed case of the W3C suite is refused by the reader, but for those inside declarations")
 w3c_not_wf_refused()
     val dir = s"${suite()}/not-wf/sa"
     var wrong: Buf[string] = buf()
@@ -180,7 +197,7 @@ w3c_not_wf_refused()
 
     for id in NOT_WF
         val name = s"$id.xml"
-        val accepted = parse_bytes(read_bytes(s"$dir/$name").unwrap()).is_ok()
+        val accepted = text_of(read_bytes(s"$dir/$name").unwrap()).map(t -> refusal(t) == "accepted").unwrap_or(false)
 
         if accepted != kept_by_design(name) then wrong.push(name)
 

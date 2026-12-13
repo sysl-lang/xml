@@ -4,32 +4,52 @@ module sh.sysl.xml
 
 import sysl.buf.{Buf, buf}
 
-// The tree reader: what each kind of markup becomes, and how a consumer finds its way around.
+// What each kind of markup becomes in the tree, and how a consumer finds its way around; and the pull
+// reader's refusals, each with its message and place.
 
-private doc(text: string) -> &Document = parse(text).expect(s"parses: $text")
+private doc(text: string) -> Tree = parse(text).expect(s"parses: $text")
 
-// The error a document is refused with, as `line:col: message`, or "accepted".
+// The document element of a tree that is a document.
+private[xml] top(t: Tree) -> usize = t.document_element().expect("a document")
+
+// The error the pull reader refuses a document with, as `line:col: message`, or "accepted": every
+// event is drawn until the end or the first error.
 private[xml] refusal(text: string) -> string
-    parse(text) match
-        Ok(_) -> "accepted"
-        Err(e) -> e.to_string()
+    var r = reader(text)
+
+    while true
+        r.next() match
+            Ok(Eof) -> return "accepted"
+            Ok(_) -> ()
+            Err(e) -> return e.to_string()
+
+    "accepted"
+
 // The text of the root element of `<r>` + `body` + `</r>`.
-private[xml] text_in(body: string) -> string = doc(s"<r>$body</r>").root.text()
+private[xml] text_in(body: string) -> string
+    val t = doc(s"<r>$body</r>")
+    t.text_content(top(t))
 
 // The value of attribute `a` on `<r a=...>`, with `quoted` written as it is, quotes included.
-private[xml] attr_of(quoted: string) -> string = doc(s"<r a=$quoted/>").root.attr("a").unwrap()
+private[xml] attr_of(quoted: string) -> string
+    val t = doc(s"<r a=$quoted/>")
+    t.attr(top(t), "a").unwrap()
 
 @test("an element with attributes and text reads back as written")
 element_attrs_text()
     val d = doc("<c r=\"B2\" s='1'><v>42</v></c>")
+    val c = top(d)
 
-    assert_eq(d.root.local, "c")
-    assert_eq(d.root.attr("r"), Some("B2"))
-    assert_eq(d.root.attr("s"), Some("1"))
-    assert_eq(d.root.attr("t"), None)
-    assert_eq(d.root.child("v").map(e -> e.text()), Some("42"))
-    assert_eq(d.root.child("w").is_none(), true)
-    assert_eq(d.root.text(), "42")
+    assert_eq(d.name(c).local, "c")
+    assert_eq(d.attr(c, "r"), Some("B2"))
+    assert_eq(d.attr(c, "s"), Some("1"))
+    assert_eq(d.attr(c, "t"), None)
+    assert_eq(d.child(c, "v").map(e -> d.text_content(e)), Some("42"))
+    assert_eq(d.child(c, "w").is_none(), true)
+    assert_eq(d.text_content(c), "42")
+    assert_eq(d.parent(d.child(c, "v").unwrap()), c)
+    assert_eq(d.parent(c), d.root())
+    assert_eq(d.parent(d.root()), NO_NODE)
 end element_attrs_text
 
 @test("the declaration's three fields are kept, and are empty where there was none")
@@ -52,35 +72,37 @@ end declaration_fields
 @test("a byte order mark is not part of the document, before a declaration or without one")
 byte_order_mark()
     assert_eq(doc("\u{FEFF}<?xml version='1.0'?><r/>").version, "1.0")
-    assert_eq(doc("\u{FEFF}<r>x</r>").root.text(), "x")
-    assert_eq(parse_bytes([0xEF, 0xBB, 0xBF, u8('<'), u8('r'), u8('/'), u8('>')]).map(d -> d.root.local), Ok("r"))
+    assert_eq(text_in("x"), "x")
+    val b = doc("\u{FEFF}<r>x</r>")
+    assert_eq(b.text_content(top(b)), "x")
+    assert_eq(parse_bytes([0xEF, 0xBB, 0xBF, u8('<'), u8('r'), u8('/'), u8('>')]).map(d -> d.name(top(d)).local), Ok("r"))
+
 @test("the prolog and epilog keep their comments and processing instructions, in order")
 prolog_and_epilog()
     val d = doc("<?xml version='1.0'?>\n<!--a--><?p x?>\n<!DOCTYPE r>\n<r/>\n<!--b-->\n")
+    val kids = d.children(d.root())
 
-    assert_eq(d.doctype, "r")
-    assert_eq(d.children.len(), 4)
-    assert_eq(d.children[0], Node.Comment("a"))
-    assert_eq(d.children[1], Node.Pi("p", "x"))
-    assert_eq(d.children[3], Node.Comment("b"))
-
-    d.children[2] match
-        Elem(e) -> assert_eq(e.local, "r")
-        _ -> assert(false, "the root is the third child")
+    assert_eq(d.doctype.map(t -> t.name), Some("r"))
+    assert_eq(kids.len(), 4)
+    assert_eq(d.kind(kids[0]) == CommentNode && d.nodes[kids[0]].value == "a", true)
+    assert_eq(d.kind(kids[1]) == PiNode && d.name(kids[1]).local == "p" && d.nodes[kids[1]].value == "x", true)
+    assert_eq(kids[2], top(d))
+    assert_eq(d.kind(kids[3]) == CommentNode && d.nodes[kids[3]].value == "b", true)
 end prolog_and_epilog
 
 @test("navigation: elements, elements by name, first child by name, and the string value")
 navigation()
     val d = doc("<sheetData>\n <row r='1'><c r='A1'><v>1</v></c><c r='B1'><v>2</v></c></row>\n <!-- x -->\n <row r='2'/>\n <other/>\n</sheetData>")
-    val rows = d.root.elements_named("row")
+    val s = top(d)
+    val rows = d.elements_named(s, "row")
 
     assert_eq(rows.len(), 2)
-    assert_eq(rows[1].attr("r"), Some("2"))
-    assert_eq(d.root.elements().len(), 3)
-    assert_eq(rows[0].elements_named("c")[1].attr("r"), Some("B1"))
-    assert_eq(rows[0].text(), "12")
-    assert_eq(d.root.child("other").map(e -> e.local), Some("other"))
-    assert_eq(d.root.elements_named("nothing").len(), 0)
+    assert_eq(d.attr(rows[1], "r"), Some("2"))
+    assert_eq(d.elements(s).len(), 3)
+    assert_eq(d.attr(d.elements_named(rows[0], "c")[1], "r"), Some("B1"))
+    assert_eq(d.text_content(rows[0]), "12")
+    assert_eq(d.child(s, "other").map(e -> d.name(e).local), Some("other"))
+    assert_eq(d.elements_named(s, "nothing").len(), 0)
 end navigation
 
 @test("text() joins text and CDATA through every depth, and skips comments and PIs")
@@ -138,8 +160,10 @@ end bad_entity_references
 line_end_normalisation()
     assert_eq(text_in("a\r\nb\rc\n\rd\r\r\ne"), "a\nb\nc\n\nd\n\ne")
     assert_eq(text_in("<![CDATA[a\r\nb\rc]]>"), "a\nb\nc")
-    assert_eq(doc("<r><!--a\r\nb--></r>").root.children[0], Node.Comment("a\nb"))
-    assert_eq(doc("<r><?p a\rb?></r>").root.children[0], Node.Pi("p", "a\nb"))
+    val c = doc("<r><!--a\r\nb--></r>")
+    assert_eq(c.nodes[c.children(top(c))[0]].value, "a\nb")
+    val p = doc("<r><?p a\rb?></r>")
+    assert_eq(p.nodes[p.children(top(p))[0]].value, "a\nb")
     assert_eq(text_in("\r"), "\n")
     assert_eq(text_in("x\r"), "x\n")
     assert_eq(text_in("&#13;\r\n"), "\r\n")
@@ -166,15 +190,28 @@ shared_slices()
     // builder in copying mode for a later run.
     val d = doc("<r a='x&amp;y' b='plain'>t&lt;u<s>plain</s></r>")
 
-    assert_eq(d.root.attr("a"), Some("x&y"))
-    assert_eq(d.root.attr("b"), Some("plain"))
-    assert_eq(d.root.child("s").unwrap().text(), "plain")
-    assert_eq(d.root.children[0], Node.Text("t<u"))
+    assert_eq(d.attr(top(d), "a"), Some("x&y"))
+    assert_eq(d.attr(top(d), "b"), Some("plain"))
+    assert_eq(d.text_content(d.child(top(d), "s").unwrap()), "plain")
+    assert_eq(first_child("<r>t&lt;u<s>plain</s></r>"), "text:t<u")
 end shared_slices
+
+// The first child of the document element of `text`, as `kind:value` (`pi:target:data`).
+private[xml] first_child(text: string) -> string
+    val d = parse_with(text, true, ParseOptions(true, true, false, MAX_DEPTH, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)).expect(text)
+    val n = d.nodes[d.children(top(d))[0]]
+
+    n.kind match
+        TextNode -> "text:" + n.value
+        CDataNode -> "cdata:" + n.value
+        CommentNode -> "comment:" + n.value
+        PiNode -> "pi:" + n.name.local + ":" + n.value
+        ElementNode -> "element:" + n.name.qname
+        DocumentNode -> "document"
 
 @test("CDATA keeps markup characters as text, and `]]` that does not close it")
 cdata_sections()
-    assert_eq(doc("<r><![CDATA[<a>&amp;]]></r>").root.children[0], Node.CData("<a>&amp;"))
+    assert_eq(first_child("<r><![CDATA[<a>&amp;]]></r>"), "cdata:<a>&amp;")
     assert_eq(text_in("<![CDATA[]]]]>"), "]]")
     assert_eq(text_in("<![CDATA[]]>"), "")
     assert_eq(text_in("<![CDATA[a]b]]c]]>"), "a]b]]c")
@@ -188,8 +225,8 @@ cdata_end_in_text()
     assert_eq(refusal("<r>&#x41;"), "1:10: the input ended inside `<r>`, opened at 1:1")
 @test("comments: empty, with single dashes, and refused with `--` or ending in `-`")
 comments()
-    assert_eq(doc("<r><!----></r>").root.children[0], Node.Comment(""))
-    assert_eq(doc("<r><!-- a - b --></r>").root.children[0], Node.Comment(" a - b "))
+    assert_eq(first_child("<r><!----></r>"), "comment:")
+    assert_eq(first_child("<r><!-- a - b --></r>"), "comment: a - b ")
     assert_eq(refusal("<r><!-- a -- b --></r>"), "1:11: `--` is not allowed inside a comment")
     assert_eq(refusal("<r><!-- a ---></r>"), "1:11: `--` is not allowed inside a comment")
     assert_eq(refusal("<r><!-- a </r>"), "1:4: the comment is not closed; the input ended inside it")
@@ -197,10 +234,10 @@ end comments
 
 @test("processing instructions: data, none, and the reserved target")
 processing_instructions()
-    assert_eq(doc("<r><?go now ?></r>").root.children[0], Node.Pi("go", "now "))
-    assert_eq(doc("<r><?go?></r>").root.children[0], Node.Pi("go", ""))
-    assert_eq(doc("<r><?go   ?></r>").root.children[0], Node.Pi("go", ""))
-    assert_eq(doc("<r><?xml-stylesheet href='a'?></r>").root.children[0], Node.Pi("xml-stylesheet", "href='a'"))
+    assert_eq(first_child("<r><?go now ?></r>"), "pi:go:now ")
+    assert_eq(first_child("<r><?go?></r>"), "pi:go:")
+    assert_eq(first_child("<r><?go   ?></r>"), "pi:go:")
+    assert_eq(first_child("<r><?xml-stylesheet href='a'?></r>"), "pi:xml-stylesheet:href='a'")
     assert_eq(refusal("<r><?XmL x?></r>"), "1:4: `XmL` is reserved and may not be a processing-instruction target")
     assert_eq(refusal("<r/><?xml version='1.0'?>"), "1:5: the XML declaration is only allowed at the very start of the document")
     assert_eq(refusal(" <?xml version='1.0'?><r/>"), "1:2: the XML declaration is only allowed at the very start of the document")
@@ -273,8 +310,10 @@ names()
     assert_eq(refusal("< r/>"), "1:2: expected an element name after `<`, found ` `")
     assert_eq(refusal("<r\u{B7}x/>"), "accepted")
     assert_eq(refusal("<\u{B7}r/>"), "1:2: expected an element name after `<`, found `\u{B7}`")
-    assert_eq(doc("<日本語 属性='値'/>").root.attr("属性"), Some("値"))
-    assert_eq(doc("<_a.b-c9/>").root.local, "_a.b-c9")
+    val j = doc("<日本語 属性='値'/>")
+    assert_eq(j.attr(top(j), "属性"), Some("値"))
+    val u = doc("<_a.b-c9/>")
+    assert_eq(u.name(top(u)).local, "_a.b-c9")
     assert_eq(refusal("<r\u{37E}/>"), "1:3: expected whitespace, `>` or `/>`, found `\u{37E}`")
     assert_eq(refusal("<r>\u{1}</r>"), "1:4: the control character U+0001 is not allowed in XML")
     assert_eq(refusal("<r a='\u{1F}'/>"), "1:7: the control character U+001F is not allowed in XML")
@@ -285,9 +324,11 @@ end names
 
 @test("a DOCTYPE is checked for its shape and its contents are stepped over")
 doctypes()
-    assert_eq(doc("<!DOCTYPE r SYSTEM 'r.dtd'><r/>").doctype, "r")
-    assert_eq(doc("<!DOCTYPE r PUBLIC \"-//A//B//EN\" 'r.dtd' [ <!ELEMENT r ANY> ]><r/>").doctype, "r")
-    assert_eq(doc("<!DOCTYPE r [<!-- ]> --><?p ]>?><!ATTLIST r a CDATA '>]'>%pe;]><r/>").root.local, "r")
+    assert_eq(doc("<!DOCTYPE r SYSTEM 'r.dtd'><r/>").doctype, Some(Doctype("r", "", "r.dtd", "")))
+    assert_eq(doc("<!DOCTYPE r PUBLIC \"-//A//B//EN\" 'r.dtd' [ <!ELEMENT r ANY> ]><r/>").doctype,
+        Some(Doctype("r", "-//A//B//EN", "r.dtd", " <!ELEMENT r ANY> ")))
+    val s = doc("<!DOCTYPE r [<!-- ]> --><?p ]>?><!ATTLIST r a CDATA '>]'>%pe;]><r/>")
+    assert_eq(s.name(top(s)).local, "r")
     assert_eq(refusal("<!DOCTYPE r PUBLIC '{' 'x'><r/>"), "1:21: `{` is not allowed in a public identifier")
     assert_eq(refusal("<!DOCTYPE r SYSTEM><r/>"), "1:19: expected whitespace and a quoted literal, found `>`")
     assert_eq(refusal("<!DOCTYPE r [<!FOO>]><r/>"), "1:16: expected `ELEMENT`, `ATTLIST`, `ENTITY` or `NOTATION` after `<!`, found `F`")
@@ -302,17 +343,23 @@ end doctypes
 not_utf8()
     val bytes: [8]u8 = [u8('<'), u8('r'), u8('>'), u8('\n'), u8('a'), 0xFF, u8('<'), u8('/')]
 
-    assert_eq(parse_bytes(bytes).map(d -> d.root.local).map_err(e -> e.to_string()),
-        Err("2:2: the document is not UTF-8 here; this reader takes UTF-8 only"))
+    assert_eq(parse_bytes(bytes).map(d -> d.len()).map_err(e -> e.to_string()),
+        Err("2:2: the document is not UTF-8 here; this parser takes UTF-8 only"))
+    assert_eq(parse_bytes(bytes).map(d -> d.len()).map_err(e -> e.reason), Err("invalid_utf8"))
     assert_eq(text_of(bytes[0..<5]).map_err(e -> e.offset), Ok("<r>\na"))
 end not_utf8
 
 @test("an error carries its byte offset as well as its line and column, counted in characters")
 error_positions()
+    // The tree parser points at the end tag's name, the reader at its `</`.
     parse("<é>\n  <ü></é>") match
         Ok(_) -> assert(false, "refused")
         Err(e) ->
+            assert_eq(e.reason, "mismatched_tag")
             assert_eq(e.line, 2)
-            assert_eq(e.col, 6)
-            assert_eq(e.offset, 11)
+            assert_eq(e.col, 8)
+            assert_eq(e.offset, 13)
+            assert_eq(e.node, NO_NODE)
+
+    assert_eq(refusal("<é>\n  <ü></é>").starts_with("2:6: "), true)
 end error_positions

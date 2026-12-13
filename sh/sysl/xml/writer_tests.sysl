@@ -61,14 +61,19 @@ deterministic()
 @test("what the writer makes, the reader reads back as the values that went in")
 round_trip()
     val d = parse(written(sheet())).unwrap()
-    val c = d.root.child("sheetData").unwrap().child("row").unwrap().elements_named("c")
+    val w = top(d)
+    val c = d.elements_named(d.child(d.child(w, "sheetData").unwrap(), "row").unwrap(), "c")
 
     assert_eq(d.standalone, Some(true))
-    assert_eq(d.root.name.ns, MAIN)
-    assert_eq(c[0].text(), "Fish & chips <2>")
-    assert_eq(c[1].child("v").unwrap().text(), "42")
-    assert_eq(d.root.child("pageSetup").unwrap().attr_ns(R, "id"), Some("rId1"))
+    assert_eq(d.name(w).ns, MAIN)
+    assert_eq(d.text_content(c[0]), "Fish & chips <2>")
+    assert_eq(d.text_content(d.child(c[1], "v").unwrap()), "42")
+    assert_eq(d.attr_ns(d.child(w, "pageSetup").unwrap(), R, "id"), Some("rId1"))
 end round_trip
+
+// `text` parsed as a document with CDATA sections kept as their own nodes.
+private keeping_cdata(text: string) -> Tree =
+    parse_with(text, true, ParseOptions(true, true, false, MAX_DEPTH, MAX_ENTITY_DEPTH, MAX_ENTITY_BYTES)).expect(text)
 
 @test("text and attribute values with every character that needs escaping read back exactly")
 escaping_round_trip()
@@ -83,8 +88,8 @@ escaping_round_trip()
     val text = written(w)
     val d = parse(text).unwrap()
 
-    assert_eq(d.root.attr("a"), Some(nasty))
-    assert_eq(d.root.text(), nasty)
+    assert_eq(d.attr(top(d), "a"), Some(nasty))
+    assert_eq(d.text_content(top(d)), nasty)
     assert_eq(text, "<r a=\"a&amp;b&lt;c&gt;d&quot;e'f&#9;g&#10;h&#13;i&#13;&#10;j]]&gt;k é 😀 &amp;amp;\">" +
         "a&amp;b&lt;c&gt;d\"e'f\tg\nh&#13;i&#13;\nj]]&gt;k é 😀 &amp;amp;</r>")
 end escaping_round_trip
@@ -100,7 +105,8 @@ cdata_split()
     val text = written(w)
 
     assert_eq(text, "<r><![CDATA[a]]]]><![CDATA[>b]]]]><![CDATA[>]]></r>")
-    assert_eq(parse(text).unwrap().root.text(), "a]]>b]]>")
+    val d = parse(text).unwrap()
+    assert_eq(d.text_content(top(d)), "a]]>b]]>")
 end cdata_split
 
 @test("comments and processing instructions are written, and read back")
@@ -117,61 +123,68 @@ comments_and_pis()
     val text = written(w)
 
     assert_eq(text, "<!-- before --><?go?><r><?p x y?></r><!--after-->")
-    assert_eq(parse(text).unwrap().children.len(), 4)
+    val d = parse(text).unwrap()
+    assert_eq(d.children(d.root()).len(), 4)
 end comments_and_pis
 
 @test("a tree written out and read again is the same tree")
 tree_round_trip()
     val text = "<?xml version=\"1.0\"?>\n<!--c--><a:r xmlns:a=\"u\" xmlns=\"d\" x=\"1\" a:y=\"&#9;\"><e/>t&amp;<![CDATA[<c>]]><?p d?><f xmlns=\"\">x</f></a:r>"
-    val d = parse(text).unwrap()
-    val again = parse(d.to_xml().unwrap()).unwrap()
+    val d = keeping_cdata(text)
+    val again = keeping_cdata(d.to_xml(d.root()).unwrap())
 
-    assert_eq(again.root, d.root)
-    assert_eq(again.children, d.children)
-    assert_eq(d.root.to_xml(), Ok("<a:r xmlns:a=\"u\" xmlns=\"d\" x=\"1\" a:y=\"&#9;\"><e/>t&amp;<![CDATA[<c>]]><?p d?><f xmlns=\"\">x</f></a:r>"))
+    assert_eq(again.same(again.root(), d, d.root()), true)
+    assert_eq(d.to_xml(top(d)), Ok("<a:r xmlns:a=\"u\" xmlns=\"d\" x=\"1\" a:y=\"&#9;\"><e/>t&amp;<![CDATA[<c>]]><?p d?><f xmlns=\"\">x</f></a:r>"))
 end tree_round_trip
 
 @test("an element written out from deep in a document declares the prefixes it inherited")
 subtree_stands_alone()
     val d = parse("<r xmlns='u' xmlns:a='v'><a:x a:y='1' xml:lang='en'><z/><a:w/></a:x><q xmlns:a='v'><a:k/></q></r>").unwrap()
-    val x = d.root.child("x").unwrap()
+    val x = d.child(top(d), "x").unwrap()
 
-    assert_eq(x.to_xml(), Ok("<a:x xmlns:a=\"v\" a:y=\"1\" xml:lang=\"en\"><z xmlns=\"u\"/><a:w/></a:x>"))
+    assert_eq(d.to_xml(x), Ok("<a:x xmlns:a=\"v\" a:y=\"1\" xml:lang=\"en\"><z xmlns=\"u\"/><a:w/></a:x>"))
     // Read back, every name resolves as it did in the whole document.
-    val back = parse(x.to_xml().unwrap()).unwrap().root
+    val b = parse(d.to_xml(x).unwrap()).unwrap()
+    val back = top(b)
 
-    assert_eq(back.name, x.name)
-    assert_eq(back.attrs, x.attrs)
-    assert_eq(back.elements()[0].name, x.elements()[0].name)
-    assert_eq(back.elements()[1].name, x.elements()[1].name)
+    assert_eq(b.name(back), d.name(x))
+    assert_eq(b.nodes[back].attrs.view(), d.nodes[x].attrs.view())
+    assert_eq(b.name(b.elements(back)[0]), d.name(d.elements(x)[0]))
+    assert_eq(b.name(b.elements(back)[1]), d.name(d.elements(x)[1]))
 
     // Where the element carries the declaration itself, it is written once.
-    assert_eq(d.root.child("q").unwrap().to_xml(), Ok("<q xmlns:a=\"v\" xmlns=\"u\"><a:k/></q>"))
+    assert_eq(d.to_xml(d.child(top(d), "q").unwrap()), Ok("<q xmlns:a=\"v\" xmlns=\"u\"><a:k/></q>"))
 
     // An attribute's prefix is declared too, and a child back in no namespace says so.
-    val e = parse("<r xmlns='u' xmlns:b='w'><s b:t='1'><n xmlns=''/></s></r>").unwrap().root.child("s").unwrap()
+    val t = parse("<r xmlns='u' xmlns:b='w'><s b:t='1'><n xmlns=''/></s></r>").unwrap()
 
-    assert_eq(e.to_xml(), Ok("<s xmlns=\"u\" xmlns:b=\"w\" b:t=\"1\"><n xmlns=\"\"/></s>"))
+    assert_eq(t.to_xml(t.child(top(t), "s").unwrap()), Ok("<s xmlns=\"u\" xmlns:b=\"w\" b:t=\"1\"><n xmlns=\"\"/></s>"))
 end subtree_stands_alone
 
 @test("a tree built by hand with a name that is not one is refused, not written")
 hand_built_tree()
-    val bad: &Element = Element(Name("1x", "", "1x", ""), buf(), buf(), buf())
-    val orphan: &Element = Element(Name("p:x", "p", "x", ""), buf(), buf(), buf())
+    var t = empty_tree()
+    val bad = t.add_element(t.root(), Name("1x", "", "1x", ""))
+    val orphan = t.add_element(t.root(), name_of("p", "x", ""))
 
-    assert_eq(bad.to_xml().map_err(e -> e.message), Err("`1x` is not an element name"))
-    assert_eq(orphan.to_xml().map_err(e -> e.message), Err("`p` cannot be bound to ``"))
+    assert_eq(t.to_xml(bad).map_err(e -> e.message), Err("`1x` is not an element name"))
+    assert_eq(t.to_xml(bad).map_err(e -> e.reason), Err("name"))
+    assert_eq(t.to_xml(orphan).map_err(e -> e.message), Err("`p` cannot be bound to ``"))
+    assert_eq(t.to_xml(orphan).map_err(e -> e.reason), Err("namespace"))
 end hand_built_tree
 
-@test("two trees that differ anywhere are not equal")
+@test("two trees that differ anywhere are not the same")
 tree_inequality()
-    val base = parse("<r a='1'><x>t</x></r>").unwrap().root
+    val base = parse("<r a='1'><x>t</x></r>").unwrap()
+    val differs = (text: string) -> !parse(text).unwrap().same(0, base, 0)
 
-    assert_eq(parse("<r a='1'><x>t</x></r>").unwrap().root == base, true)
-    assert_eq(parse("<r a='2'><x>t</x></r>").unwrap().root == base, false)
-    assert_eq(parse("<r a='1'><x>u</x></r>").unwrap().root == base, false)
-    assert_eq(parse("<r a='1'><y>t</y></r>").unwrap().root == base, false)
-    assert_eq(parse("<r xmlns='n' a='1'><x>t</x></r>").unwrap().root == base, false)
+    assert_eq(differs("<r a='1'><x>t</x></r>"), false)
+    assert_eq(differs("<r a='2'><x>t</x></r>"), true)
+    assert_eq(differs("<r a='1'><x>u</x></r>"), true)
+    assert_eq(differs("<r a='1'><y>t</y></r>"), true)
+    assert_eq(differs("<r xmlns='n' a='1'><x>t</x></r>"), true)
+    assert_eq(differs("<r a='1'><x>t</x><!--c--></r>"), true)
+    assert_eq(differs("<r a='1'><x>t</x></r><!--c-->"), true)
 end tree_inequality
 
 @test("the writer's mistakes are held, and the first one is what `finish` answers")

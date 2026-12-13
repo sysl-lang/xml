@@ -13,12 +13,11 @@ import sysl.text.{StrBuilder, str_builder, eq_fold}
 // holding `--`: the first one is remembered and `finish` answers it, so a writer is driven as a run of
 // plain calls and checked once at the end.
 
-// Why a document could not be written.
-struct WriteError derives Eq
-    message: string
-
-impl Display for WriteError
-    display(self, out: *Writer, fmt: FormatSpec) = display_str(self.message, out, fmt)
+// **A mistake is an `XmlError`**, the type reading answers too, with a `reason` from the same list
+// (`name`, `namespace`, `comment`, `pi`, `invalid_char`) and the writer's own: `order` for a call
+// out of place (an attribute after content, a second root, text outside the root, a `close` with
+// nothing open, a declaration after the start) and `unclosed_element` and `not_a_document` at
+// `finish`. It names no node and no place in a text (`node == NO_NODE`, the rest 0).
 
 writer() -> XmlWriter = XmlWriter(str_builder(), buf(), false, false, None)
 
@@ -27,12 +26,12 @@ struct XmlWriter
     stack: Buf[string]     // the open elements' names, outermost first
     in_tag: bool           // a start tag is open: its `>` is not written yet
     wrote_root: bool
-    error: Option[WriteError]
+    error: Option[XmlError]
 
     // `<?xml version="1.0" encoding="UTF-8"?>` and a newline -- with `standalone` where one is given.
     // It is only allowed first.
     declaration(*self, standalone: Option[bool] = None)
-        if self.out.len > 0 then return self.refuse("the XML declaration must come before everything else")
+        if self.out.len > 0 then return self.refuse("order", "the XML declaration must come before everything else")
 
         self.out.push("<?xml version=\"1.0\" encoding=\"UTF-8\"")
 
@@ -45,10 +44,10 @@ struct XmlWriter
 
     // `<name`: an element begins. Attributes and declarations may follow until its content does.
     open(*self, name: string)
-        if !is_qname(name) then return self.refuse(s"`$name` is not an element name")
+        if !is_qname(name) then return self.refuse("name", s"`$name` is not an element name")
 
         if self.stack.is_empty() then
-            if self.wrote_root then return self.refuse(s"`<$name>` would be a second root element")
+            if self.wrote_root then return self.refuse("order", s"`<$name>` would be a second root element")
 
             self.wrote_root = true
 
@@ -62,10 +61,10 @@ struct XmlWriter
     // `name="value"` on the element just opened, its value escaped so that a reader reads back exactly
     // `value` -- tabs and line ends included, as references.
     attr(*self, name: string, value: string)
-        if !self.in_tag then return self.refuse(s"the attribute `$name` comes after the element's content")
+        if !self.in_tag then return self.refuse("order", s"the attribute `$name` comes after the element's content")
 
         if !is_qname(name) || name == "xmlns" || name.starts_with("xmlns:") then
-            return self.refuse(s"`$name` is not an attribute name; a namespace is declared with `ns`")
+            return self.refuse("name", s"`$name` is not an attribute name; a namespace is declared with `ns`")
 
         self.out.push(" ")
         self.out.push(name)
@@ -77,15 +76,15 @@ struct XmlWriter
     // A namespace declaration on the element just opened: `xmlns:prefix="uri"`, or `xmlns="uri"`
     // where `prefix` is "".
     ns(*self, prefix: string, uri: string)
-        if !self.in_tag then return self.refuse(s"the declaration of `$prefix` comes after the element's content")
+        if !self.in_tag then return self.refuse("order", s"the declaration of `$prefix` comes after the element's content")
 
-        if !prefix.is_empty() && !is_ncname(prefix) then return self.refuse(s"`$prefix` is not a namespace prefix")
+        if !prefix.is_empty() && !is_ncname(prefix) then return self.refuse("namespace", s"`$prefix` is not a namespace prefix")
 
         // The constraints the reader holds a declaration to, so that nothing written is refused when
         // it is read back.
         if prefix == "xmlns" || (prefix == "xml") != (uri == XML_NS) || uri == XMLNS_NS ||
             (!prefix.is_empty() && uri.is_empty()) then
-            return self.refuse(s"`$prefix` cannot be bound to `$uri`")
+            return self.refuse("namespace", s"`$prefix` cannot be bound to `$uri`")
 
         self.out.push(if prefix.is_empty() then " xmlns=\"" else " xmlns:")
 
@@ -131,7 +130,7 @@ struct XmlWriter
     // `<!--text-->`. A comment may not hold `--` or end in `-`, and there is no escaping in one.
     comment(*self, text: string)
         if text.index_of("--").is_some() || text.ends_with("-") then
-            return self.refuse("a comment may not hold `--` or end with `-`")
+            return self.refuse("comment", "a comment may not hold `--` or end with `-`")
 
         if !self.legal(text) then return
 
@@ -144,9 +143,9 @@ struct XmlWriter
     // `<?target data?>`.
     pi(*self, target: string, data: string)
         if !is_ncname(target) || eq_fold(target, "xml") then
-            return self.refuse(s"`$target` is not a processing-instruction target")
+            return self.refuse("pi", s"`$target` is not a processing-instruction target")
 
-        if data.index_of("?>").is_some() then return self.refuse("a processing instruction may not hold `?>`")
+        if data.index_of("?>").is_some() then return self.refuse("pi", "a processing instruction may not hold `?>`")
 
         if !self.legal(data) then return
 
@@ -165,7 +164,7 @@ struct XmlWriter
     close(*self)
         val name = self.stack.pop() match
             Some(n) -> n
-            None -> return self.refuse("`close` with no element open")
+            None -> return self.refuse("order", "`close` with no element open")
 
         if self.in_tag then
             self.out.push("/>")
@@ -182,25 +181,25 @@ struct XmlWriter
         self.text(text)
         self.close()
     // The document, or the first mistake made writing it. An element still open is a mistake.
-    finish(self) -> Result[string, WriteError]
+    finish(self) -> Result[string, XmlError]
         self.error match
             Some(e) -> return Err(e)
             None -> ()
 
         if !self.stack.is_empty() then
-            return Err(WriteError(s"`<${self.stack[self.stack.len() - 1]}>` is still open"))
+            return Err(write_error("unclosed_element", s"`<${self.stack[self.stack.len() - 1]}>` is still open"))
 
-        if !self.wrote_root then return Err(WriteError("a document needs a root element"))
+        if !self.wrote_root then return Err(write_error("not_a_document", "a document needs a root element"))
 
         Ok(self.out.finish())
     end finish
 
-    private refuse(*self, message: string)
-        if self.error.is_none() then self.error = Some(WriteError(message))
+    private refuse(*self, reason: string, message: string)
+        if self.error.is_none() then self.error = Some(write_error(reason, message))
 
     private inside(*self, what: string) -> bool
         if self.stack.is_empty() then
-            self.refuse(s"$what is only allowed inside the root element")
+            self.refuse("order", s"$what is only allowed inside the root element")
             return false
 
         true
@@ -216,7 +215,7 @@ struct XmlWriter
             val c = text.bytes[i]
 
             if CONTROL.has(c) || is_non_char(text.bytes, i) then
-                self.refuse(f"U+${if c == LEAD_EF then 0xFFC0 | (u32(text.bytes[i + 2]) & 0x3F) else u32(c)}%04X cannot be written in XML")
+                self.refuse("invalid_char", f"U+${if c == LEAD_EF then 0xFFC0 | (u32(text.bytes[i + 2]) & 0x3F) else u32(c)}%04X cannot be written in XML")
                 return false
 
         true
@@ -257,27 +256,35 @@ struct XmlWriter
     end escaped
 end XmlWriter
 
+private write_error(reason: string, message: string) -> XmlError = XmlError(reason, message, 0, 0, 0, NO_NODE)
+
 // A tree written out. `scope` is every declaration the output has in force at this point.
-private[xml] write_node(w: *XmlWriter, n: Node, scope: *Buf[NsDecl])
-    n match
-        Elem(e) -> write_element(w, e, scope)
-        Text(t) -> w.text(t)
-        CData(t) -> w.cdata(t)
-        Comment(t) -> w.comment(t)
-        Pi(t, d) -> w.pi(t, d)
+private[xml] write_node(w: *XmlWriter, t: Tree, i: usize, scope: *Buf[NsDecl])
+    val n = t.nodes[i]
+
+    n.kind match
+        DocumentNode ->
+            for c in t.children(i)
+                write_node(w, t, c, scope)
+        ElementNode -> write_element(w, t, i, scope)
+        TextNode -> w.text(n.value)
+        CDataNode -> w.cdata(n.value)
+        CommentNode -> w.comment(n.value)
+        PiNode -> w.pi(n.name.local, n.value)
 end write_node
 
 // An element and everything in it, with its own declarations -- and with any declaration its names
 // need that the output does not have in force. That second kind is what makes `to_xml` on an element
 // deep inside a document stand on its own: `<a:x>` whose `xmlns:a` was on an ancestor is written with
 // one, since `Name.ns` says what the prefix meant where it was read.
-private[xml] write_element(w: *XmlWriter, e: &Element, scope: *Buf[NsDecl])
+private[xml] write_element(w: *XmlWriter, t: Tree, el: usize, scope: *Buf[NsDecl])
     val mark = scope.len()
+    val e = t.nodes[el]
 
     w.open(e.name.qname)
 
-    for i in 0..<e.decls.len()
-        val d = e.decls[i]
+    for i in 0..<e.ns.len()
+        val d = e.ns[i]
 
         w.ns(d.prefix, d.uri)
         scope.push(d)
@@ -294,8 +301,8 @@ private[xml] write_element(w: *XmlWriter, e: &Element, scope: *Buf[NsDecl])
 
         w.attr(a.name.qname, a.value)
 
-    for i in 0..<e.children.len()
-        write_node(w, e.children[i], scope)
+    for c in t.children(el)
+        write_node(w, t, c, scope)
 
     w.close()
     scope.truncate(mark)

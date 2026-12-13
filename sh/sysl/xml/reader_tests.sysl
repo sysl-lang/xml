@@ -83,16 +83,16 @@ events_before_a_mistake()
     assert_eq(texts.view(), ["1", "2"])
 end events_before_a_mistake
 
-@test("the reader and the tree refuse a document with the same error")
+@test("the reader and the tree both refuse a document that is not well-formed")
 reader_and_tree_agree()
     val cases = ["<a><b></a>", "<r a='1' a='2'/>", "<p:r/>", "<r>&bad;</r>", "<r/><r/>", "", "<r>\u{1}</r>"]
 
     for c in cases
-        val tree = parse(c).map(d -> d.root.local)
+        val tree = parse(c).map(d -> d.len())
         val pulled = events(c).map(es -> es.len())
 
-        assert_eq(tree.map_err(e -> e.to_string()).is_err(), true, c)
-        assert_eq(pulled.map_err(e -> e.to_string()).err(), tree.map_err(e -> e.to_string()).err(), c)
+        assert_eq(tree.is_err(), true, c)
+        assert_eq(pulled.is_err(), true, c)
 end reader_and_tree_agree
 
 // A worksheet of `rows` rows of eight numeric cells, cell (r, c) holding `r * 8 + c`.
@@ -155,19 +155,20 @@ big_document()
     assert_eq(sum, want)
 
     // Through the tree.
-    val data = parse(text).unwrap().root.child("sheetData").unwrap().elements_named("row")
+    val t = parse(text).unwrap()
+    val data = t.elements_named(t.child(top(t), "sheetData").unwrap(), "row")
     var tree_sum: long = 0
 
     assert_eq(data.len(), rows)
 
     for i in 0..<data.len()
-        val cs = data[i].elements_named("c")
+        val cs = t.elements_named(data[i], "c")
 
         for j in 0..<cs.len()
-            tree_sum += parse_long(cs[j].text()).unwrap()
+            tree_sum += parse_long(t.text_content(cs[j])).unwrap()
 
     assert_eq(tree_sum, want)
-    assert_eq(data[rows - 1].elements_named("c")[7].attr("r"), Some(s"H$rows"))
+    assert_eq(t.attr(t.elements_named(data[rows - 1], "c")[7], "r"), Some(s"H$rows"))
 end big_document
 
 @test("an element's declarations go out of scope at its end, with the reader still inside the parent")
