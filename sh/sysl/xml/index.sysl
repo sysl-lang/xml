@@ -1,0 +1,153 @@
+module sh.sysl.xml
+
+import sysl.buf.{Buf, buf}
+import sysl.slices.sort_by
+
+// Finding names among many of them, in time that holds for any input. A few are compared one by one;
+// past `SCAN_LIMIT` they are sorted or indexed by their bytes. Nothing here hashes: the library's
+// hash is unseeded, so a document could be written whose names all collide.
+
+// How many entries are searched one by one before something better is built.
+private[xml] const SCAN_LIMIT: usize = 16
+
+// -- a repeated key ---------------------------------------------------------------------------------
+
+// A two-part key: a written name and "", or a namespace and a local name.
+private[xml] struct Key
+    a: string
+    b: string
+
+private same_key(x: Key, y: Key) -> bool = x.a == y.a && x.b == y.b
+
+// The first key that equals an earlier one, as (where it is, where the first one it equals is).
+private[xml] first_repeat(keys: Buf[Key]) -> Option[(usize, usize)]
+    var order = buf[usize]()
+
+    for i in 0..<keys.len()
+        order.push(i)
+
+    sort_by(order.view_mut(), (i, j) ->
+        val x = keys[i]
+        val y = keys[j]
+
+        if x.a != y.a then x.a < y.a else if x.b != y.b then x.b < y.b else i < j)
+
+    var found: Option[(usize, usize)] = None
+    var best = NO_NODE
+    var head: usize = 0
+
+    for k in 1..<order.len()
+        if !same_key(keys[order[k]], keys[order[head]]) then
+            head = k
+        else if k == head + 1 && order[k] < best then
+            best = order[k]
+            found = Some((order[k], order[head]))
+
+    found
+end first_repeat
+
+// -- a trie over names ------------------------------------------------------------------------------
+
+private[xml] struct TrieNode
+    byte: u8
+    child: usize
+    next: usize
+    value: usize
+
+// Strings to numbers. A step searches at most the 256 bytes that can follow, so finding a name costs
+// in proportion to its length whatever else is held.
+private[xml] struct Trie
+    nodes: Buf[TrieNode]
+
+private[xml] trie() -> Trie
+    val nodes = buf[TrieNode]()
+
+    nodes.push(TrieNode(0, NO_NODE, NO_NODE, NO_NODE))
+    Trie(nodes)
+
+// The node `s` leads to from node `from` (0 is the root), made if it is not there.
+private[xml] trie_add(t: Trie, from: usize, s: string) -> usize
+    var at = from
+
+    for b in s.bytes
+        var c = t.nodes[at].child
+
+        while c != NO_NODE && t.nodes[c].byte != b
+            c = t.nodes[c].next
+
+        if c == NO_NODE then
+            c = t.nodes.len()
+            t.nodes.push(TrieNode(b, NO_NODE, t.nodes[at].child, NO_NODE))
+            t.nodes[at].child = c
+
+        at = c
+
+    at
+end trie_add
+
+// The node `s` leads to from node `from`, or `NO_NODE`.
+private[xml] trie_find(t: Trie, from: usize, s: string) -> usize
+    var at = from
+
+    for b in s.bytes
+        if at == NO_NODE then break
+
+        at = t.nodes[at].child
+
+        while at != NO_NODE && t.nodes[at].byte != b
+            at = t.nodes[at].next
+
+    at
+end trie_find
+
+// -- declarations in scope --------------------------------------------------------------------------
+
+// An index over a stack of namespace declarations, innermost last, which stays the caller's: pushing
+// onto it needs nothing here, and it is shortened by `scope_truncate`. While there are few they are
+// searched from the end; past `SCAN_LIMIT` a trie holds the innermost one of each prefix, and `outer`
+// the one each declaration hides, so that leaving a scope puts it back.
+private[xml] struct ScopeIndex
+    index: Buf[Trie]              // empty until there are many
+    node_of: Buf[usize]           // the trie node of each indexed declaration
+    outer: Buf[usize]
+
+private[xml] scope_index() -> ScopeIndex = ScopeIndex(buf(), buf(), buf())
+
+private[xml] scope_truncate(decls: Buf[NsDecl], s: ScopeIndex, n: usize)
+    while s.node_of.len() > n
+        val node = s.node_of.pop().unwrap_or(0)
+        val t = s.index[0]
+
+        t.nodes[node].value = s.outer.pop().unwrap_or(NO_NODE)
+
+    decls.truncate(n)
+end scope_truncate
+
+// Where the innermost declaration of `prefix` is, or `NO_NODE`.
+private[xml] scope_find(decls: Buf[NsDecl], s: ScopeIndex, prefix: string) -> usize
+    if decls.len() <= SCAN_LIMIT then
+        var i = decls.len()
+
+        while i > 0
+            i -= 1
+
+            if decls[i].prefix == prefix then return i
+
+        return NO_NODE
+
+    if s.index.len() == 0 then s.index.push(trie())
+
+    val t = s.index[0]
+
+    while s.node_of.len() < decls.len()
+        val i = s.node_of.len()
+        val node = trie_add(t, 0, decls[i].prefix)
+
+        s.node_of.push(node)
+        s.outer.push(t.nodes[node].value)
+        t.nodes[node].value = i
+
+    val node = trie_find(t, 0, prefix)
+
+    if node == NO_NODE then NO_NODE else t.nodes[node].value
+end scope_find

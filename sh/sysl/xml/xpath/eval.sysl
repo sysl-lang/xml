@@ -4,7 +4,7 @@ import sysl.buf.{Buf, buf}
 import sysl.container.{Map, map}
 import sysl.slices.sort_by
 import sysl.text.{StrBuilder, chars_of, parse_real, str_builder}
-import sh.sysl.xml.{Tree, NodeKind, NsDecl, NO_NODE, XML_NS, DocumentNode, ElementNode, TextNode, CDataNode, CommentNode, PiNode}
+import sh.sysl.xml.{Tree, NodeKind, NsDecl, NO_NODE, Trie, trie, trie_add, trie_find, XML_NS, DocumentNode, ElementNode, TextNode, CDataNode, CommentNode, PiNode}
 
 // Evaluating a compiled expression against a tree: XPath 1.0's data model (§5) laid over `Tree`, the
 // thirteen axes, the four types and their conversions, and the core function library (§4).
@@ -144,19 +144,16 @@ private lower_ascii(s: string) -> string = s.to_lower()
  */
 in_scope_namespaces(tree: Tree, el: usize) -> Buf[NsDecl]
     val out = buf[NsDecl]()
-    val seen = buf[string]()
+    val seen = trie()
     var e = el
 
     while e != NO_NODE
         if tree.nodes[e].kind == ElementNode
             for d in tree.nodes[e].ns
-                var hidden = false
+                val node = trie_add(seen, 0, d.prefix)
 
-                for p in seen
-                    if p == d.prefix then hidden = true
-
-                if !hidden
-                    seen.push(d.prefix)
+                if seen.nodes[node].value == NO_NODE
+                    seen.nodes[node].value = 0
                     if d.uri.len > 0 && d.prefix != "xml" then out.push(d)
 
         e = tree.nodes[e].parent
@@ -804,15 +801,32 @@ private struct Env
 
         if t.ids.len() == 0 || tokens.len() == 0 then return out
 
+        // The tokens, and "element attribute" for each attribute declared an ID, marked in two tries.
+        val wanted = trie()
+        val ids = trie()
+
+        for w in tokens
+            val node = trie_add(wanted, 0, w)
+
+            wanted.nodes[node].value = 0
+
+        for d in t.ids
+            val node = trie_add(ids, trie_add(ids, trie_add(ids, 0, d.element), " "), d.attr)
+
+            ids.nodes[node].value = 0
+
         for i in 0..<t.len()
             if t.nodes[i].kind == ElementNode
                 var hit = false
+                val el = trie_find(ids, trie_find(ids, 0, t.nodes[i].name.qname), " ")
 
                 for a in t.nodes[i].attrs
-                    for d in t.ids
-                        if !hit && d.element == t.nodes[i].name.qname && d.attr == a.name.qname
-                            for w in tokens
-                                if w == a.value then hit = true
+                    val id = trie_find(ids, el, a.name.qname)
+
+                    if id != NO_NODE && ids.nodes[id].value != NO_NODE
+                        val w = trie_find(wanted, 0, a.value)
+
+                        if w != NO_NODE && wanted.nodes[w].value != NO_NODE then hit = true
 
                 if hit then out.push(tree_node(i))
 

@@ -77,7 +77,7 @@ private val BOM: [3]u8 = [0xEF, 0xBB, 0xBF]
 
 // A reader over `text`, ready for its first `next`.
 reader(text: string) -> Reader =
-    Reader(text, scanner(text.bytes), buf(), buf(), buf(), buf(), buf(), str_builder(), false,
+    Reader(text, scanner(text.bytes), buf(), buf(), buf(), scope_index(), buf(), buf(), buf(), buf(), buf(), str_builder(), false,
         false, false, false, false, false, false, "", "", None)
 
 struct Reader
@@ -91,10 +91,17 @@ struct Reader
     // Every namespace declaration in scope, innermost last, and how many there were when each open
     // element began -- so closing one is a truncation.
     scopes: Buf[NsDecl]
+    private scope_ix: ScopeIndex
     marks: Buf[usize]
 
     // Where each attribute of the start tag being read began, for a duplicate's message.
     attr_at: Buf[usize]
+
+    // The names of a start tag with more than `SCAN_LIMIT` attributes, declarations among them, and
+    // where each began and ended: they are checked for a repeat together, not one against the rest.
+    private names: Buf[Key]
+    private name_at: Buf[usize]
+    private name_end: Buf[usize]
 
     // Text that had something replaced in it is gathered here. It is one builder for the life of the
     // reader, cleared per use: `finish` copies, so what it hands out does not see the next use.
@@ -455,6 +462,67 @@ struct Reader
 
         self.attr_at.clear()
 
+        self.names.clear()
+        self.name_at.clear()
+        self.name_end.clear()
+
+        val read = self.tag_body(at, qname, attrs, decls)
+
+        // A repeat among the names gathered was written before whatever else stopped the reading.
+        if self.names.len() > 0 then
+            first_repeat(self.names) match
+                Some((i, _)) ->
+                    self.s.reset(self.name_end[i])
+
+                    return Err(self.repeated(self.name_at[i], self.names[i].a))
+                None -> ()
+
+        val empty = read?
+
+        self.marks.push(self.scopes.len())
+
+        for i in 0..<decls.len()
+            self.scopes.push(decls[i])
+
+        val (prefix, local) = self.split(at + 1, qname)?
+        val ns = self.resolve(at + 1, prefix, true)?
+        val name = Name(qname, prefix, local, ns)
+
+        val many = attrs.len() > SCAN_LIMIT
+
+        for i in 0..<attrs.len()
+            var a = attrs[i]
+
+            if !a.name.prefix.is_empty() then
+                self.resolve(self.attr_at[i], a.name.prefix, false) match
+                    Ok(uri) -> a.name.ns = uri
+                    Err(e) ->
+                        // A repeat among the attributes before this one comes first.
+                        if many then self.expanded_repeat(attrs, i)?
+
+                        return Err(e)
+
+                attrs[i] = a
+
+                if !many then
+                    for j in 0..<i
+                        val b = attrs[j]
+
+                        if b.name.local == a.name.local && b.name.ns == a.name.ns then
+                            return Err(self.same_expanded(self.attr_at[i], a.name, b.name))
+
+        if many then self.expanded_repeat(attrs, attrs.len())?
+
+        self.open.push(name)
+        self.opened.push(at)
+        self.pending_end = empty
+
+        Ok(Start(name, attrs, decls))
+    end start_tag
+
+    // The rest of a start tag, after its name, gathered into `attrs` and `decls`: whether the tag
+    // closed itself.
+    private tag_body(*self, at: usize, qname: string, attrs: Buf[Attr], decls: Buf[NsDecl]) -> Result[bool, XmlError]
         var empty = false
 
         loop
@@ -484,16 +552,22 @@ struct Reader
 
             val value = self.attr_value()?
 
-            for i in 0..<attrs.len()
-                if attrs[i].name.qname == aq then
-                    return Err(self.fail(an_at, "duplicate_attribute", s"the attribute `$aq` is given twice in one start tag"))
+            if attrs.len() + decls.len() < SCAN_LIMIT then
+                for i in 0..<attrs.len()
+                    if attrs[i].name.qname == aq then return Err(self.repeated(an_at, aq))
+            else
+                if self.names.len() == 0 then self.gather(attrs, decls)
+
+                self.names.push(Key(aq, ""))
+                self.name_at.push(an_at)
+                self.name_end.push(self.s.offset)
 
             if aq == "xmlns" || (aq.len > 6 && aq.bytes[5] == u8(':') && aq.starts_with("xmlns:")) then
                 val prefix = if aq.len == 5 then "" else aq[6..]
 
-                for i in 0..<decls.len()
-                    if decls[i].prefix == prefix then
-                        return Err(self.fail(an_at, "duplicate_attribute", s"the attribute `$aq` is given twice in one start tag"))
+                if self.names.len() == 0 then
+                    for i in 0..<decls.len()
+                        if decls[i].prefix == prefix then return Err(self.repeated(an_at, aq))
 
                 self.check_decl(an_at, prefix, value)?
                 decls.push(NsDecl(prefix, value))
@@ -503,35 +577,25 @@ struct Reader
                 attrs.push(Attr(Name(aq, prefix, local, ""), value))
                 self.attr_at.push(an_at)
 
-        self.marks.push(self.scopes.len())
+        Ok(empty)
+    end tag_body
 
-        for i in 0..<decls.len()
-            self.scopes.push(decls[i])
+    private repeated(self, at: usize, name: string) -> XmlError =
+        self.fail(at, "duplicate_attribute", s"the attribute `$name` is given twice in one start tag")
 
-        val (prefix, local) = self.split(at + 1, qname)?
-        val ns = self.resolve(at + 1, prefix, true)?
-        val name = Name(qname, prefix, local, ns)
+    // The names read before the tag grew past `SCAN_LIMIT`. They are known to differ, so where each
+    // was does not matter.
+    private gather(*self, attrs: Buf[Attr], decls: Buf[NsDecl])
+        for a in attrs
+            self.names.push(Key(a.name.qname, ""))
 
-        for i in 0..<attrs.len()
-            var a = attrs[i]
+        for d in decls
+            self.names.push(Key(if d.prefix.is_empty() then "xmlns" else "xmlns:" + d.prefix, ""))
 
-            if !a.name.prefix.is_empty() then
-                a.name.ns = self.resolve(self.attr_at[i], a.name.prefix, false)?
-                attrs[i] = a
-
-                for j in 0..<i
-                    val b = attrs[j]
-
-                    if b.name.local == a.name.local && b.name.ns == a.name.ns then
-                        return Err(self.fail(self.attr_at[i], "duplicate_attribute",
-                            s"`${a.name.qname}` and `${b.name.qname}` are the same attribute: both are `${a.name.local}` in `${a.name.ns}`"))
-
-        self.open.push(name)
-        self.opened.push(at)
-        self.pending_end = empty
-
-        Ok(Start(name, attrs, decls))
-    end start_tag
+        for _ in 0..<self.names.len()
+            self.name_at.push(0)
+            self.name_end.push(0)
+    end gather
 
     private end_tag(*self, at: usize) -> Result[Event, XmlError]
         // Outside the root element an end tag is refused as the tree parser refuses it, whatever its
@@ -564,7 +628,7 @@ struct Reader
     // The innermost element, closed: its name, with the declarations it made gone out of scope.
     private close(*self) -> Name
         self.opened.pop()
-        self.scopes.truncate(self.marks.pop().unwrap_or(0))
+        scope_truncate(self.scopes, self.scope_ix, self.marks.pop().unwrap_or(0))
         self.open.pop().expect("an element is open when one is closed")
     // -- namespaces ---------------------------------------------------------------------------------
 
@@ -581,6 +645,26 @@ struct Reader
                 Err(self.fail(at, "namespace", s"`$q` is not a qualified name: the part after the colon must begin a name"))
             None -> Err(self.fail(at, "namespace", s"`$q` is not a qualified name: a name holds at most one colon, between a prefix and a local part"))
     end split
+
+    // Whether two of the first `n` attributes, prefixed ones resolved, have one expanded name.
+    private expanded_repeat(self, attrs: Buf[Attr], n: usize) -> Result[unit, XmlError]
+        val keys = buf[Key]()
+        val which = buf[usize]()
+
+        for i in 0..<n
+            val name = attrs[i].name
+
+            if !name.prefix.is_empty() then
+                keys.push(Key(name.ns, name.local))
+                which.push(i)
+
+        first_repeat(keys) match
+            Some((i, j)) -> Err(self.same_expanded(self.attr_at[which[i]], attrs[which[i]].name, attrs[which[j]].name))
+            None -> Ok(())
+    end expanded_repeat
+
+    private same_expanded(self, at: usize, a: Name, b: Name) -> XmlError =
+        self.fail(at, "duplicate_attribute", s"`${a.qname}` and `${b.qname}` are the same attribute: both are `${a.local}` in `${a.ns}`")
 
     // What `xmlns:prefix="uri"` may say. These are the Namespaces recommendation's constraints.
     private check_decl(self, at: usize, prefix: string, uri: string) -> Result[unit, XmlError]
@@ -613,14 +697,9 @@ struct Reader
         if prefix == "xmlns" then
             return Err(self.fail(at, "namespace", "the prefix `xmlns` is reserved for namespace declarations"))
 
-        var i = self.scopes.len()
+        val i = scope_find(self.scopes, self.scope_ix, prefix)
 
-        while i > 0
-            i -= 1
-
-            val d = self.scopes[i]
-
-            if d.prefix == prefix then return Ok(d.uri)
+        if i != NO_NODE then return Ok(self.scopes[i].uri)
 
         if prefix.is_empty() then Ok("") else Err(self.fail(at, "namespace", s"the namespace prefix `$prefix` is not declared"))
     end resolve

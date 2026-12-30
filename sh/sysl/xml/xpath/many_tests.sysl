@@ -1,0 +1,69 @@
+module sh.sysl.xml.xpath
+
+@tests
+
+import sysl.text.str_builder
+import sysl.time.monotonic
+import sh.sysl.xml.{Tree, parse}
+
+// `id()` and the namespace axis over many declarations.
+
+private many(n: usize, each: usize -> string) -> string
+    var sb = str_builder()
+
+    for i in 0..<n
+        sb.push(each(i))
+
+    sb.finish()
+
+private count_of(t: Tree, expression: string) -> string = compile(expression).unwrap().eval_string(t, 0).unwrap()
+
+private ids_doc(n: usize) -> string
+    val dtd = many(n, i -> s"<!ATTLIST e$i k ID #IMPLIED>")
+
+    s"<!DOCTYPE r [$dtd]><r>${many(n, i -> s"<e$i k=\"v$i\"/>")}<e0 other=\"v1\"/></r>"
+
+private spaces_doc(n: usize) -> string =
+    s"<r${many(n, i -> s" xmlns:p$i=\"u:$i\"")}><c xmlns:p1=\"in\"/></r>"
+
+@test("id() finds, among many declared IDs, those of the elements they were declared for")
+many_ids()
+    val t = parse(ids_doc(100)).unwrap()
+
+    assert_eq(count_of(t, "count(id('v1 v50 v99 nothing'))"), "3")
+    assert_eq(count_of(t, "name(id('v50'))"), "e50")
+
+@test("the namespace axis over many declarations gives each prefix once, the inner declaration's")
+many_namespaces()
+    val t = parse("<r" + many(100, i -> s" xmlns:p$i=\"u:$i\"") + "><c xmlns:p1=\"in\"/></r>").unwrap()
+
+    // The hundred prefixes and `xml`.
+    assert_eq(count_of(t, "count(/r/c/namespace::*)"), "101")
+    assert_eq(count_of(t, "string(/r/c/namespace::p1)"), "in")
+    assert_eq(count_of(t, "string(/r/c/namespace::p7)"), "u:7")
+
+private fastest(t: Tree, expression: string) -> long
+    var best: long = 0
+
+    for i in 0..<3
+        val start = monotonic()
+
+        count_of(t, expression)
+
+        val took = monotonic().us - start.us
+
+        if i == 0 || took < best then best = took
+
+    best
+
+@test("id() and the namespace axis take time in step with the declarations")
+many_declarations_grow_in_step()
+    val a = fastest(parse(ids_doc(2000)).unwrap(), "count(id('v1'))")
+    val b = fastest(parse(ids_doc(16000)).unwrap(), "count(id('v1'))")
+
+    assert(b < 32 * (a + 200), s"id(): $a us, then $b us")
+
+    val c = fastest(parse(spaces_doc(2000)).unwrap(), "count(/r/c/namespace::*)")
+    val d = fastest(parse(spaces_doc(16000)).unwrap(), "count(/r/c/namespace::*)")
+
+    assert(d < 32 * (c + 200), s"namespace axis: $c us, then $d us")

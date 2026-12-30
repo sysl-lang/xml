@@ -1,7 +1,6 @@
 module sh.sysl.xml
 
 import sysl.buf.{Buf, buf}
-import sysl.container.{Set, set}
 import sysl.text.{StrBuilder, str_builder}
 
 // A tree written out as text: `Tree.serialize` and `Tree.to_xml`. What is written parses back, under
@@ -43,7 +42,7 @@ serialize_options() -> SerializeOptions = SerializeOptions(false, false, false)
  * written, as it was parsed, before the root element of a whole document.
  */
 private[xml] serialize_tree(tree: Tree, node: usize, opts: SerializeOptions) -> Result[string, XmlError]
-    var w = TreeWriter(tree, opts, str_builder(), buf[NsDecl](), 0)
+    var w = TreeWriter(tree, opts, str_builder(), buf[NsDecl](), scope_index(), 0)
     w.top(node)?
     Ok(w.out.finish())
 
@@ -55,6 +54,7 @@ private struct TreeWriter
     opts: SerializeOptions
     out: StrBuilder
     scope: Buf[NsDecl]
+    scope_ix: ScopeIndex
     fresh: usize
 
     top(*self, node: usize) -> Result[unit, XmlError]
@@ -194,13 +194,9 @@ private struct TreeWriter
     lookup(self, p: string) -> string
         if p == "xml" then return XML_NS
 
-        var i = self.scope.len()
+        val i = scope_find(self.scope, self.scope_ix, p)
 
-        while i > 0
-            i -= 1
-            if self.scope[i].prefix == p then return self.scope[i].uri
-
-        ""
+        if i == NO_NODE then "" else self.scope[i].uri
 
     /** A non-empty prefix bound to `uri` in scope and not shadowed, or "". */
     prefix_for(self, uri: string) -> string
@@ -214,11 +210,10 @@ private struct TreeWriter
         ""
 
     /** Declaration `d` made on element `i`, which already makes those in `decls`. */
-    declare(*self, i: usize, decls: *Buf[NsDecl], d: NsDecl) -> Result[unit, XmlError]
+    declare(*self, i: usize, mark: usize, decls: *Buf[NsDecl], d: NsDecl) -> Result[unit, XmlError]
         val p = d.prefix
 
-        for e in decls
-            if e.prefix == p then return Err(fail_node(i, "namespace", s"the element declares prefix `$p` twice"))
+        if self.declares(mark, p) then return Err(fail_node(i, "namespace", s"the element declares prefix `$p` twice"))
 
         if p == "xmlns" || d.uri == XMLNS_NS then return Err(fail_node(i, "namespace", "the xmlns prefix and namespace may not be declared"))
         if p == "xml" && d.uri != XML_NS then return Err(fail_node(i, "namespace", "the xml prefix may not be bound to another namespace"))
@@ -231,19 +226,18 @@ private struct TreeWriter
         self.scope.push(d)
         Ok(())
 
-    /** Whether element `i`'s own declarations `decls` bind `p`. */
-    declares(self, decls: Buf[NsDecl], p: string) -> bool
-        for d in decls
-            if d.prefix == p then return true
+    /** Whether the element whose declarations begin at `mark` in the scope binds `p` itself. */
+    declares(self, mark: usize, p: string) -> bool
+        val i = scope_find(self.scope, self.scope_ix, p)
 
-        false
+        i != NO_NODE && i >= mark
 
     /** A prefix nothing in scope or on this element uses. */
-    new_prefix(*self, decls: Buf[NsDecl]) -> string
+    new_prefix(*self, mark: usize) -> string
         loop
             self.fresh += 1
             val p = s"ns${self.fresh}"
-            if self.lookup(p).is_empty() && !self.declares(decls, p) then return p
+            if self.lookup(p).is_empty() && !self.declares(mark, p) then return p
 
     /** Whether name `nm` on node `i`, an element's or an attribute's (`what`), can be written. */
     check_name(self, i: usize, nm: Name, what: string) -> Result[unit, XmlError]
@@ -255,13 +249,60 @@ private struct TreeWriter
 
         Ok(())
 
+    /** That no two of element `i`'s attributes are written alike (`names`) or have one expanded
+     * name; the earlier of the two faults is the one reported.
+     */
+    check_repeats(self, i: usize, attrs: Buf[Attr], names: Buf[string]) -> Result[unit, XmlError]
+        var written = NO_NODE
+        var expanded = NO_NODE
+
+        if attrs.len() > SCAN_LIMIT
+            val by_name = buf[Key]()
+            val keys = buf[Key]()
+            val which = buf[usize]()
+
+            for k in 0..<attrs.len()
+                val name = attrs[k].name
+
+                by_name.push(Key(names[k], ""))
+
+                if !name.ns.is_empty()
+                    keys.push(Key(name.ns, name.local))
+                    which.push(k)
+
+            first_repeat(by_name) match
+                Some((k, _)) -> written = k
+                None -> ()
+
+            first_repeat(keys) match
+                Some((k, _)) -> expanded = which[k]
+                None -> ()
+        else
+            for k in 1..<attrs.len()
+                val name = attrs[k].name
+
+                for j in 0..<k
+                    if written == NO_NODE && names[j] == names[k] then written = k
+
+                    if expanded == NO_NODE && !name.ns.is_empty() && attrs[j].name.ns == name.ns && attrs[j].name.local == name.local then expanded = k
+
+        if written != NO_NODE && written <= expanded then
+            return Err(fail_node(i, "duplicate_attribute", s"the attribute `${names[written]}` is written twice"))
+
+        if expanded != NO_NODE then
+            val name = attrs[expanded].name
+
+            return Err(fail_node(i, "duplicate_attribute", s"two attributes are named {${name.ns}}${name.local}"))
+
+        Ok(())
+
     element(*self, i: usize, level: usize, indent: bool) -> Result[unit, XmlError]
         val n = self.tree.nodes[i]
         val mark = self.scope.len()
         var decls = buf[NsDecl]()
 
         for d in n.ns
-            self.declare(i, &decls, d)?
+            self.declare(i, mark, &decls, d)?
 
         self.check_name(i, n.name, "element")?
 
@@ -273,9 +314,9 @@ private struct TreeWriter
         if p == "xml"
             if u != XML_NS then return Err(fail_node(i, "namespace", "the xml prefix names only its own namespace"))
         else if self.lookup(p) != u
-            if self.declares(decls, p) then return Err(fail_node(i, "namespace", s"the element's name is not in the namespace its own declaration of `$p` names"))
+            if self.declares(mark, p) then return Err(fail_node(i, "namespace", s"the element's name is not in the namespace its own declaration of `$p` names"))
 
-            self.declare(i, &decls, NsDecl(p, u))?
+            self.declare(i, mark, &decls, NsDecl(p, u))?
 
         val names = buf[string]()
 
@@ -293,26 +334,19 @@ private struct TreeWriter
                 wp = "xml"
             else if !ap.is_empty() && ap != "xml" && self.lookup(ap) == au
                 wp = ap
-            else if !ap.is_empty() && ap != "xml" && self.lookup(ap).is_empty() && !self.declares(decls, ap)
-                self.declare(i, &decls, NsDecl(ap, au))?
+            else if !ap.is_empty() && ap != "xml" && self.lookup(ap).is_empty() && !self.declares(mark, ap)
+                self.declare(i, mark, &decls, NsDecl(ap, au))?
                 wp = ap
             else
                 wp = self.prefix_for(au)
 
                 if wp.is_empty()
-                    wp = self.new_prefix(decls)
-                    self.declare(i, &decls, NsDecl(wp, au))?
+                    wp = self.new_prefix(mark)
+                    self.declare(i, mark, &decls, NsDecl(wp, au))?
 
             names.push(spelled(wp, a.name.local))
 
-        if n.attrs.len() > 1
-            val seen = set[string]()
-
-            for k in 0..<n.attrs.len()
-                val a = n.attrs[k]
-                if !seen.add("q " + names[k]) then return Err(fail_node(i, "duplicate_attribute", s"the attribute `${names[k]}` is written twice"))
-                if !a.name.ns.is_empty() && !seen.add("e {" + a.name.ns + "}" + a.name.local)
-                    return Err(fail_node(i, "duplicate_attribute", s"two attributes are named {${a.name.ns}}${a.name.local}"))
+        self.check_repeats(i, n.attrs, names)?
 
         val q = spelled(p, n.name.local)
 
@@ -330,7 +364,7 @@ private struct TreeWriter
 
         if n.first == NO_NODE
             self.out.push("/>")
-            self.scope.truncate(mark)
+            scope_truncate(self.scope, self.scope_ix, mark)
             return Ok(())
 
         self.out.push(">")
@@ -351,7 +385,7 @@ private struct TreeWriter
             spaces(&self.out, 2 * level)
 
         self.out.push("</" + q + ">")
-        self.scope.truncate(mark)
+        scope_truncate(self.scope, self.scope_ix, mark)
         Ok(())
 
 end TreeWriter

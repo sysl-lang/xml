@@ -1,0 +1,304 @@
+module sh.sysl.xml
+
+@tests
+
+import sysl.buf.{Buf, buf}
+import sysl.text.{StrBuilder, str_builder}
+import sysl.time.monotonic
+
+// Start tags with many attributes and documents with many declarations: what is refused, where, and
+// that reading them takes time in step with their length. Sizes straddle 16, the number past which
+// names are sorted and prefixes indexed rather than searched one by one.
+
+// `n` copies of `each(i)`, joined.
+private many(n: usize, each: usize -> string) -> string
+    var sb = str_builder()
+
+    for i in 0..<n
+        sb.push(each(i))
+
+    sb.finish()
+
+// ` a0="" a1="" …`, with `extra` written before attribute `at` (after the last where `at == n`).
+private attrs_with(n: usize, at: usize, extra: string) -> string
+    var sb = str_builder()
+
+    for i in 0..<n
+        if i == at then sb.push(extra)
+
+        sb.push(s" a$i=\"\"")
+
+    if at == n then sb.push(extra)
+
+    sb.finish()
+
+// Where `text` holds `part` for the last time.
+private last_at(text: string, part: string) -> usize
+    var at: usize = 0
+    var found: usize = 0
+
+    loop
+        text[at..].index_of(part) match
+            Some(i) ->
+                found = at + i
+                at += i + 1
+            None -> return found
+end last_at
+
+// The reader and the tree parser both refuse `text` for `reason`, with these messages, at byte
+// `at` of its one line.
+private refused_at(text: string, reason: string, at: usize, read_message: string, parsed_message: string)
+    events(text) match
+        Ok(_) -> assert(false, s"the reader took it: $reason")
+        Err(e) -> assert_eq(e, XmlError(reason, read_message, 1, at + 1, at, NO_NODE))
+
+    parse(text) match
+        Ok(_) -> assert(false, s"the parser took it: $reason")
+        Err(e) -> assert_eq(e, XmlError(reason, parsed_message, 1, at + 1, at, NO_NODE))
+end refused_at
+
+// An attribute written again, at the second writing.
+private twice(text: string, name: string)
+    refused_at(text, "duplicate_attribute", last_at(text, s" $name=") + 1,
+        s"the attribute `$name` is given twice in one start tag", s"the attribute '$name' is written twice")
+
+@test("a repeat among many attributes is found at its second writing: the first, a middle one, the last")
+repeated_attribute()
+    for n in [3usize, 15, 16, 17, 40, 300]
+        for which in [0usize, n / 2, n - 1]
+            val name = s"a$which"
+
+            twice(s"<m${attrs_with(n, n, s" $name=\"\"")}/>", name)
+
+        // Written again at once, so the repeat is near the start of the tag.
+        twice(s"<m${attrs_with(n, 1, " a0=\"\"")}/>", "a0")
+end repeated_attribute
+
+@test("a repeat on each side of the number at which names are sorted")
+repeated_attribute_at_the_switch()
+    for n in [14usize, 15, 16, 17, 18]
+        twice(s"<m${attrs_with(n, n, " a0=\"\"")}/>", "a0")
+        twice(s"<m${attrs_with(n, n, s" a${n - 1}=\"\"")}/>", s"a${n - 1}")
+
+@test("of two repeats the one written first is reported, and it comes before any later fault")
+first_fault_wins()
+    for n in [5usize, 40]
+        // `a3` repeats before `a1` does.
+        val both = s"<m${attrs_with(n, n, " a3=\"\" a1=\"\"")}/>"
+
+        refused_at(both, "duplicate_attribute", last_at(both, " a3=") + 1,
+            "the attribute `a3` is given twice in one start tag", "the attribute 'a3' is written twice")
+
+        // A syntax error after the repeat does not hide it from the reader.
+        val broken = s"<m${attrs_with(n, n, " a1=\"\" 5=\"\"")}/>"
+
+        events(broken) match
+            Ok(_) -> assert(false)
+            Err(e) -> assert_eq((e.reason, e.offset), ("duplicate_attribute", last_at(broken, " a1=") + 1))
+
+        // Nor does an undeclared prefix on a later attribute, or on the element.
+        val later = s"<q:m${attrs_with(n, n, " a1=\"\" p:z=\"\"")}/>"
+
+        events(later) match
+            Ok(_) -> assert(false)
+            Err(e) -> assert_eq((e.reason, e.offset), ("duplicate_attribute", last_at(later, " a1=") + 1))
+
+        // A fault before the repeat is the one reported.
+        val before = s"<m${attrs_with(n, n, " a:b:c=\"\" a1=\"\"")}/>"
+
+        events(before) match
+            Ok(_) -> assert(false)
+            Err(e) -> assert_eq((e.reason, e.offset), ("namespace", last_at(before, " a:b:c=") + 1))
+end first_fault_wins
+
+// ` xmlns:p0="u:0" …`, then `extra`.
+private decls_with(n: usize, extra: string) -> string = many(n, i -> s" xmlns:p$i=\"u:$i\"") + extra
+
+@test("a prefix declared twice among many declarations, and among declarations and attributes")
+repeated_declaration()
+    for n in [3usize, 15, 16, 17, 100]
+        for which in [0usize, n / 2, n - 1]
+            twice(s"<m${decls_with(n, s" xmlns:p$which=\"v\"")}/>", s"xmlns:p$which")
+
+        twice(s"<m xmlns=\"d\"${decls_with(n, " xmlns=\"e\"")}/>", "xmlns")
+        twice(s"<m xmlns:q=\"d\"${attrs_with(n, n, " xmlns:q=\"e\"")}/>", "xmlns:q")
+        twice(s"<m k=\"\"${decls_with(n, " k=\"\"")}/>", "k")
+end repeated_declaration
+
+// `<m>` with `p` and `q` bound to one namespace, and `filler` other attributes around the two.
+private same_name(filler: usize, before: usize) -> string =
+    s"<m xmlns:p=\"u:x\" xmlns:q=\"u:x\"${attrs_with(filler, before, " p:k=\"\"")} q:k=\"\"/>"
+
+@test("two prefixes for one namespace with one local name, at any place among many attributes")
+repeated_expanded_name()
+    for n in [2usize, 13, 14, 15, 16, 17, 100]
+        for before in [0usize, n / 2, n]
+            val text = same_name(n, before)
+
+            refused_at(text, "duplicate_attribute", last_at(text, " q:k=") + 1,
+                "`q:k` and `p:k` are the same attribute: both are `k` in `u:x`",
+                "two attributes of <m> have the expanded name {u:x}k")
+end repeated_expanded_name
+
+@test("an expanded name repeated comes before an undeclared prefix written after it")
+expanded_name_before_a_later_fault()
+    for n in [2usize, 40]
+        val text = s"<m xmlns:p=\"u:x\" xmlns:q=\"u:x\" p:k=\"\"${attrs_with(n, n, " q:k=\"\" z:k=\"\"")}/>"
+
+        refused_at(text, "duplicate_attribute", last_at(text, " q:k=") + 1,
+            "`q:k` and `p:k` are the same attribute: both are `k` in `u:x`",
+            "two attributes of <m> have the expanded name {u:x}k")
+end expanded_name_before_a_later_fault
+
+@test("a tag with many attributes and declarations reads back every one, in order")
+many_attributes_read()
+    val text = s"<m${decls_with(40, "")}${many(200, i -> s" p${i % 40}:a$i=\"$i\"")}${many(200, i -> s" b$i=\"$i\"")}/>"
+    val got = events(text).unwrap()
+
+    got[0] match
+        Start(_, attrs, decls) ->
+            assert_eq((attrs.len(), decls.len()), (400usize, 40usize))
+
+            for i in 0..<200usize
+                assert_eq((attrs[i].name.local, attrs[i].name.ns, attrs[i].value), (s"a$i", s"u:${i % 40}", s"$i"))
+                assert_eq((attrs[200 + i].name.local, attrs[200 + i].name.ns), (s"b$i", ""))
+        _ -> assert(false)
+
+    val t = parse(text).unwrap()
+
+    assert_eq(t.serialize(0, serialize_options()).map(out -> parse(out).unwrap().same(0, t, 0)), Ok(true))
+end many_attributes_read
+
+// The namespace of each start event of `text`, in order.
+private namespaces_of(text: string) -> Buf[string]
+    val out = buf[string]()
+
+    for e in events(text).unwrap()
+        e match
+            Start(name, _, _) -> out.push(name.ns)
+            _ -> ()
+
+    out
+
+@test("among many prefixes one shadowed takes the inner namespace, and the outer one again after")
+shadowed_among_many()
+    val text = s"<r${decls_with(30, "")}><p3:a xmlns:p3=\"in\"><p3:b/><p4:c/></p3:a><p3:d/></r>"
+    val got = namespaces_of(text)
+
+    assert_eq(got.view(), ["", "in", "in", "u:4", "u:3"][..])
+
+    val t = parse(text).unwrap()
+    val r = t.nodes[0].first
+    var seen = buf[string]()
+    var c = t.nodes[r].first
+
+    while c != NO_NODE
+        seen.push(t.nodes[c].name.ns)
+        c = t.nodes[c].next
+
+    assert_eq(seen.view(), ["in", "u:3"][..])
+    assert_eq(t.serialize(0, serialize_options()).map(out -> parse(out).unwrap().same(0, t, 0)), Ok(true))
+end shadowed_among_many
+
+@test("an undeclared prefix among many is refused, and so is one whose element has closed")
+undeclared_among_many()
+    for n in [2usize, 40]
+        for text in [s"<r${decls_with(n, "")}><z:a/></r>", s"<r${decls_with(n, "")}><a xmlns:z=\"u\"/><z:a/></r>"]
+            // The reader points at the name, the tree parser at the element's `<`.
+            val at = last_at(text, "<z:a")
+
+            events(text) match
+                Ok(_) -> assert(false)
+                Err(e) -> assert_eq((e.reason, e.message, e.offset), ("namespace", "the namespace prefix `z` is not declared", at + 1))
+
+            parse(text) match
+                Ok(_) -> assert(false)
+                Err(e) -> assert_eq((e.reason, e.message, e.offset), ("namespace", "the prefix 'z' is not declared", at))
+end undeclared_among_many
+
+@test("declared defaults and types apply across many declarations, the first of two winning")
+many_attribute_declarations()
+    val dtd = many(100, i -> s"<!ATTLIST m d$i CDATA \"$i\">") + "<!ATTLIST m d0 CDATA \"no\">" +
+        "<!ATTLIST m t NMTOKENS #IMPLIED><!ATTLIST n d0 CDATA \"other\">"
+    val t = parse(s"<!DOCTYPE m [$dtd]><m d7=\"own\" t=\"  x   y \"><m/></m>").unwrap()
+    val r = t.nodes[0].first
+
+    assert_eq(t.nodes[r].attrs.len(), 101)
+    assert_eq((t.nodes[r].attrs[0].value, t.nodes[r].attrs[1].value), ("own", "x y"))
+    assert_eq((t.nodes[r].attrs[2].name.local, t.nodes[r].attrs[2].value), ("d0", "0"))
+    assert_eq(t.nodes[t.nodes[r].first].attrs.len(), 100)
+end many_attribute_declarations
+
+// -- growth -----------------------------------------------------------------------------------------
+
+// The fastest of three runs of `work`, in microseconds.
+private fastest(work: () -> unit) -> long
+    var best: long = 0
+
+    for i in 0..<3
+        val start = monotonic()
+
+        work()
+
+        val took = monotonic().us - start.us
+
+        if i == 0 || took < best then best = took
+
+    best
+
+// Eight times the input may take at most 32 times as long. Work in step with the input takes about
+// 8 times, a comparison of every pair about 64.
+private in_step(what: string, small: string, large: string, run: string -> unit)
+    val a = fastest(() -> run(small))
+    val b = fastest(() -> run(large))
+
+    assert(b < 32 * (a + 200), s"$what: $a us, then $b us for eight times as much")
+
+private read_all(text: string) = assert(events(text).is_ok())
+
+private parse_one(text: string) = assert(parse(text).is_ok())
+
+private attribute_doc(n: usize) -> string = s"<m${attrs_with(n, n, "")}/>"
+
+private prefixed_doc(n: usize) -> string =
+    s"<m xmlns:p=\"u\"${many(n, i -> s" p:a$i=\"\"")}/>"
+
+private declaration_doc(n: usize) -> string = s"<m${decls_with(n, "")}/>"
+
+// Many declarations on the root, and as many names using the first of them.
+private resolving_doc(n: usize) -> string =
+    s"<m${decls_with(n, "")}>${many(n, i -> "<p0:e/>")}</m>"
+
+// Elements each declaring a namespace inside the last. Only the reader takes these: the tree parser
+// stops at its depth limit.
+private nested_doc(n: usize) -> string
+    val open = many(n, i -> s"<o:e xmlns:p$i=\"u\">")
+
+    s"<r xmlns:o=\"u\">$open${many(n, i -> "</o:e>")}</r>"
+
+private dtd_doc(n: usize) -> string =
+    s"<!DOCTYPE m [${many(n, i -> s"<!ATTLIST m d$i CDATA #IMPLIED>")}]><m${many(n, i -> s" d$i=\"\"")}/>"
+
+@test("a start tag's attributes are read in time in step with their number")
+attributes_grow_in_step()
+    in_step("attributes, read", attribute_doc(4000), attribute_doc(32000), read_all)
+    in_step("attributes, parsed", attribute_doc(4000), attribute_doc(32000), parse_one)
+    in_step("prefixed, read", prefixed_doc(4000), prefixed_doc(32000), read_all)
+    in_step("prefixed, parsed", prefixed_doc(4000), prefixed_doc(32000), parse_one)
+    in_step("attribute declarations", dtd_doc(2000), dtd_doc(16000), parse_one)
+
+@test("declarations are made and resolved in time in step with their number")
+declarations_grow_in_step()
+    in_step("declarations, read", declaration_doc(4000), declaration_doc(32000), read_all)
+    in_step("declarations, parsed", declaration_doc(4000), declaration_doc(32000), parse_one)
+    in_step("resolving, read", resolving_doc(4000), resolving_doc(32000), read_all)
+    in_step("resolving, parsed", resolving_doc(4000), resolving_doc(32000), parse_one)
+    in_step("nested, read", nested_doc(4000), nested_doc(32000), read_all)
+
+@test("a tree of many attributes and declarations is written in time in step with their number")
+writing_grows_in_step()
+    val write = (text: string) -> assert(parse(text).unwrap().serialize(0, serialize_options()).is_ok())
+
+    in_step("written attributes", attribute_doc(4000), attribute_doc(32000), write)
+    in_step("written declarations", declaration_doc(4000), declaration_doc(32000), write)
+    in_step("written resolving", resolving_doc(4000), resolving_doc(32000), write)

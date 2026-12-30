@@ -56,7 +56,7 @@ val total = compile("sum(//c/v)")?.eval_number(t, 0)?    // a real, NaN and all
 
 ```hocon
 dependencies {
-  xml { git = "github.com/sysl-lang/xml", version = "0.3.1" }
+  xml { git = "github.com/sysl-lang/xml", version = "0.3.2" }
 }
 ```
 
@@ -271,7 +271,7 @@ and the three name functions) and `context` (a node the tree does not have).
 
 ## Tests
 
-`sysl test .` runs 573 tests, 94 of them XPath's. They need `python3` on the path for the oracle, and `curl`, `shasum`
+`sysl test .` runs 589 tests, 97 of them XPath's. They need `python3` on the path for the oracle, and `curl`, `shasum`
 and `tar` and the network the first time, to fetch James Clark's `xmltest`. The suite is checked
 against:
 
